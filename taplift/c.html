@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, follow">
+<title>Tap &amp; Lift challenge</title>
+<meta property="og:title" content="Tap &amp; Lift — can you beat my score?">
+<meta property="og:description" content="Two runners, one finger. Same course, who goes further?">
+<style>
+  :root { --bg:#FBF6EF; --text:#26222F; --muted:#736C7E; --coral:#FF6B4A; --teal:#17A894; --purple:#6A4CF5; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg);
+         font-family: ui-rounded, -apple-system, "SF Pro Rounded", system-ui, sans-serif; color:var(--text); padding:24px; }
+  .card { background:var(--card); border-radius:24px; padding:32px 28px; max-width:380px; width:100%; text-align:center;
+          box-shadow:0 8px 30px rgba(0,0,0,.06); }
+  .logo { width:96px; height:96px; margin:0 auto 18px; display:block; }
+  h1 { font-size:26px; margin:0 0 8px; }
+  p { color:var(--muted); font-size:17px; line-height:1.45; margin:0 0 24px; }
+  .score { color:var(--purple); font-weight:800; font-size:56px; margin:6px 0 14px; }
+  a.button { display:block; padding:16px; border-radius:16px; font-weight:700; font-size:18px; text-decoration:none; margin-top:12px; }
+  a.primary { background:var(--purple); color:#fff; }
+  a.secondary { border:1.5px solid #E5DED4; color:var(--text); }
+</style>
+</head>
+<body>
+<div class="card">
+  <svg class="logo" viewBox="0 0 120 120" aria-hidden="true">
+    <rect width="120" height="120" rx="26" fill="#FBF6EF" stroke="#E5DED4" stroke-width="2"/>
+    <rect x="12" y="16" width="96" height="40" rx="12" fill="#FFE7DB"/>
+    <rect x="12" y="64" width="96" height="40" rx="12" fill="#D9F2EE"/>
+    <rect x="28" y="22" width="22" height="22" rx="6" fill="#FF6B4A"/>
+    <circle cx="36" cy="31" r="3.2" fill="#fff"/><circle cx="43" cy="31" r="3.2" fill="#fff"/>
+    <rect x="28" y="76" width="22" height="22" rx="6" fill="#17A894"/>
+    <circle cx="36" cy="85" r="3.2" fill="#fff"/><circle cx="43" cy="85" r="3.2" fill="#fff"/>
+    <path d="M70 50 L78 36 L86 50 Z" fill="#2D2838"/>
+    <path d="M78 98 L86 84 L94 98 Z" fill="#2D2838"/>
+  </svg>
+  <h1 id="title">Can you beat my score?</h1>
+  <div class="score" id="score"></div>
+  <p id="body">Two runners, one finger. Same course, who goes further?</p>
+  <a class="button primary" id="open" href="#">Play this course</a>
+  <a class="button secondary" id="store" href="#">Get Tap &amp; Lift on the App Store</a>
+</div>
+<script>
+  // Tools/configure.py writes the App Store link here (APPLE_APP_ID in yayin-ayarlari.txt).
+  var APP_STORE_URL = "https://apps.apple.com/app/id6839806410";
+  var q = new URLSearchParams(location.search);
+  var s = (q.get("s") || "").replace(/[^0-9]/g, "");
+  var p = parseInt(q.get("p") || "0", 10) || 0;
+  var tr = (navigator.language || "").toLowerCase().indexOf("tr") === 0;
+  document.getElementById("title").textContent = tr ? "Beni geçebilir misin?" : "Can you beat my score?";
+  document.getElementById("score").textContent = p > 0 ? String(p) : "";
+  document.getElementById("body").textContent = tr
+    ? "Arkadaşın Tap & Lift'te bu parkurda " + p + " puan yaptı. Aynı parkur, kim daha ileri gidecek?"
+    : "Your friend scored " + p + " on this Tap & Lift course. Same course, who goes further?";
+  var open = document.getElementById("open");
+  open.textContent = tr ? "Bu parkuru oyna" : "Play this course";
+  open.href = s && p > 0 ? "taplift://challenge?s=" + s + "&p=" + p : APP_STORE_URL;
+  var store = document.getElementById("store");
+  store.textContent = tr ? "Tap & Lift'i App Store'dan indir" : "Get Tap & Lift on the App Store";
+  store.href = APP_STORE_URL;
+  // Opens the game straight away when it is installed (iOS asks first); otherwise the page stays.
+  if (s && p > 0 && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    setTimeout(function () { location.href = open.href; }, 400);
+  }
+</script>
+</body>
+</html>
