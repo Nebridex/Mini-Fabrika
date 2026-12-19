@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Dünya Sıralaması · MiniFabrika</title>
+<meta name="description" content="Tap &amp; Lift ve Hoppy Twins dünya sıralaması: günlük, haftalık ve tüm zamanlar. iPhone ve Android oyuncuları aynı listede.">
+<meta property="og:title" content="Dünya Sıralaması · MiniFabrika">
+<meta property="og:description" content="iPhone ve Android oyuncuları aynı listede. Bugün kim önde?">
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  :root { --bg:#FBF6EF; --text:#26222F; --muted:#7A7385; --line:#ECE4D8; --card:#fff; --accent:#6A4CF5; --accent-soft:#EEE9FF;
+          --gold:#F2B21B; --silver:#A9B0BC; --bronze:#D98B4F; }
+  body[data-game="hoppytwins"] { --bg:#FFF6EC; --text:#4E3D57; --muted:#9886A0; --line:#F3E3D3; --accent:#FF7F66; --accent-soft:#FFE9E3; }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; transition: background .25s; }
+  main { max-width:620px; margin:0 auto; padding:28px 16px 56px; }
+  header { text-align:center; margin-bottom:18px; }
+  h1 { font-size:30px; margin:4px 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); font-size:15px; margin:0; }
+  .games { display:flex; gap:8px; justify-content:center; margin:18px 0 14px; }
+  .games button { flex:1; max-width:220px; border:2px solid var(--line); background:var(--card); color:var(--text);
+                  border-radius:16px; padding:12px 10px; font:inherit; font-weight:800; font-size:16px; cursor:pointer; }
+  .games button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  .scroller { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 10px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .scroller::-webkit-scrollbar { display:none; }
+  .chip { flex:none; border:0; background:var(--card); color:var(--text); border-radius:999px; padding:9px 15px;
+          font:inherit; font-weight:700; font-size:14px; cursor:pointer; box-shadow:0 1px 0 var(--line), 0 0 0 1px var(--line) inset; }
+  .chip[aria-pressed="true"] { background:var(--text); color:#fff; box-shadow:none; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); background:var(--line); border-radius:14px; padding:4px; gap:4px; margin:4px 0 14px; }
+  .seg button { border:0; background:transparent; border-radius:10px; padding:9px 6px; font:inherit; font-weight:700; font-size:14px; color:var(--muted); cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .course { text-align:center; color:var(--muted); font-size:14px; margin:4px 0 14px; min-height:20px; }
+  .card { background:var(--card); border-radius:20px; box-shadow:0 8px 30px rgba(40,30,50,.06); overflow:hidden; }
+  ol { list-style:none; margin:0; padding:0; }
+  li { display:grid; grid-template-columns:44px 30px 1fr auto; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--line); min-height:56px; }
+  li:first-child { border-top:0; }
+  li.me { background:var(--accent-soft); }
+  .rank { font-weight:800; font-size:17px; text-align:center; color:var(--muted); }
+  .medal { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; color:#fff; font-size:14px; }
+  .r1 .medal { background:var(--gold); } .r2 .medal { background:var(--silver); } .r3 .medal { background:var(--bronze); }
+  .flag { font-size:22px; text-align:center; line-height:1; }
+  .who { min-width:0; }
+  .name { font-weight:700; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .plat { color:var(--muted); font-size:12px; margin-top:2px; display:flex; align-items:center; gap:4px; }
+  .plat svg { width:12px; height:12px; fill:currentColor; }
+  .score { font-weight:800; font-size:19px; font-variant-numeric:tabular-nums; }
+  .state { padding:36px 20px; text-align:center; color:var(--muted); font-size:16px; line-height:1.5; }
+  .state strong { display:block; color:var(--text); font-size:18px; margin-bottom:4px; }
+  .mine { margin-top:12px; }
+  .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:13px; margin:10px 4px 0; }
+  .stores { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:26px; }
+  .stores a { display:block; text-align:center; padding:14px 10px; border-radius:16px; font-weight:800; text-decoration:none; font-size:15px; }
+  .stores a.ios { background:var(--text); color:#fff; }
+  .stores a.android { background:var(--card); color:var(--text); box-shadow:0 0 0 1.5px var(--line) inset; }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:28px; line-height:1.6; }
+  footer a { color:inherit; }
+  .skeleton { height:14px; border-radius:7px; background:linear-gradient(90deg,var(--line),#f6f1ea,var(--line)); background-size:200% 100%; animation:sh 1.2s infinite; }
+  @keyframes sh { to { background-position:-200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton { animation:none; } body { transition:none; } }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+</style>
+</head>
+<body data-game="taplift">
+<main>
+  <header>
+    <h1 id="h1">Dünya Sıralaması</h1>
+    <p class="sub" id="sub">iPhone ve Android oyuncuları aynı listede</p>
+  </header>
+
+  <div class="games" role="group" aria-label="Oyun">
+    <button type="button" data-game="taplift">Tap &amp; Lift</button>
+    <button type="button" data-game="hoppytwins">Hoppy Twins</button>
+  </div>
+
+  <div class="scroller" id="boards" role="group" aria-label="Mod"></div>
+  <div class="seg" id="periods" role="group" aria-label="Dönem"></div>
+  <div class="course" id="course"></div>
+
+  <div class="card" aria-live="polite"><ol id="list"></ol></div>
+  <div class="card mine" id="mineCard" hidden><ol id="mine"></ol></div>
+  <div class="meta"><span id="total"></span><span id="updated"></span></div>
+
+  <div class="stores">
+    <a class="ios" id="ios" href="#">App Store</a>
+    <a class="android" id="android" href="#">Google Play</a>
+  </div>
+
+  <footer>
+    <span id="foot">İsimler oyun tarafından otomatik verilir. Bayrak, skorun gönderildiği ülkedir.</span><br>
+    <a id="privacy" href="#">Gizlilik</a> · <a href="mailto:info@minifabrika.com">info@minifabrika.com</a>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var API = "https://minifabrika-games.oz-cht-t.workers.dev";
+  var TR = (navigator.language || "").toLowerCase().indexOf("tr") === 0;
+  var LANG = TR ? "tr" : "en";
+  document.documentElement.lang = LANG;
+
+  var GAMES = {
+    taplift: {
+      ios: "https://apps.apple.com/app/id6839806410",
+      android: "https://play.google.com/store/apps/details?id=com.minifabrika.taplift",
+      privacy: "/taplift/privacy",
+      boards: [
+        { id: "endless", tr: "Sonsuz", en: "Endless" },
+        { id: "daily", tr: "Günlük Parkur", en: "Daily Course", seeded: "day" }
+      ]
+    },
+    hoppytwins: {
+      ios: "https://apps.apple.com/app/id6841658397",
+      android: "https://play.google.com/store/apps/details?id=com.minifabrika.hoppytwins",
+      privacy: "/hoppytwins/privacy",
+      boards: [
+        { id: "classic", tr: "Klasik", en: "Classic" },
+        { id: "daily", tr: "Günlük Koşu", en: "Daily Run", seeded: "day" },
+        { id: "weekly", tr: "Haftalık Turnuva", en: "Weekly Cup", seeded: "week" },
+        { id: "quick", tr: "Hızlı Tur", en: "Quick Run" },
+        { id: "oneHand", tr: "Tek El", en: "One Hand" },
+        { id: "mirror", tr: "Ayna", en: "Mirror" },
+        { id: "coop", tr: "2 Oyuncu: Ortak", en: "2P Co-op" }
+      ]
+    }
+  };
+  var PERIODS = [
+    { id: "day", tr: "Bugün", en: "Today" },
+    { id: "week", tr: "Bu hafta", en: "This week" },
+    { id: "all", tr: "Tüm zamanlar", en: "All time" }
+  ];
+  var T = {
+    h1: ["Dünya Sıralaması", "World Ranking"],
+    sub: ["iPhone ve Android oyuncuları aynı listede", "iPhone and Android players on one list"],
+    empty: ["Henüz skor yok", "No scores yet"],
+    emptyBody: ["İlk sırayı kapmak için şimdi oyna!", "Play now and take the first spot!"],
+    error: ["Sıralama şu an yüklenemedi", "Couldn't load the ranking"],
+    errorBody: ["İnternet bağlantını kontrol edip tekrar dene.", "Check your connection and try again."],
+    retry: ["Tekrar dene", "Try again"],
+    players: [" oyuncu", " players"],
+    updated: ["Güncellendi ", "Updated "],
+    you: ["Sen", "You"],
+    todayCourse: ["Bugünün parkuru · herkes aynı engellerde", "Today's course · same obstacles for everyone"],
+    weekCourse: ["Bu haftanın parkuru · herkes aynı engellerde", "This week's course · same obstacles for everyone"],
+    foot: ["İsimler oyun tarafından otomatik verilir. Bayrak, skorun gönderildiği ülkedir.",
+           "Names are given automatically by the game. The flag shows where the score was sent from."],
+    privacy: ["Gizlilik", "Privacy"],
+    tlTitle: ["Tap & Lift Sıralaması", "Tap & Lift Ranking"],
+    htTitle: ["Hoppy Twins Sıralaması", "Hoppy Twins Ranking"]
+  };
+  function t(key) { return T[key][TR ? 0 : 1]; }
+
+  var IOS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-3.8zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>';
+  var ANDROID_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.5l1.8-3.1a.4.4 0 0 0-.7-.4l-1.8 3.1A11 11 0 0 0 12 8a11 11 0 0 0-4.9 1.1L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A10 10 0 0 0 1 17.5h22a10 10 0 0 0-5.4-8zM7 15a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>';
+
+  // Players can see themselves highlighted with a link like /siralama/#me=<id> (the id stays in the browser).
+  var hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var ME = /^[A-Za-z0-9-]{16,64}$/.test(hash.get("me") || "") ? hash.get("me") : null;
+  var query = new URLSearchParams(location.search);
+
+  var state = {
+    game: GAMES[query.get("game")] ? query.get("game") : document.body.getAttribute("data-game"),
+    board: query.get("board") || null,
+    period: ["day", "week", "all"].indexOf(query.get("period")) >= 0 ? query.get("period") : "day"
+  };
+  var timer = null, controller = null;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function flag(cc) {
+    if (!cc || !/^[A-Z]{2}$/.test(cc)) return "🌍";
+    return String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
+  }
+  function fmt(n) { return Number(n).toLocaleString(TR ? "tr-TR" : "en-US"); }
+  function board() {
+    var list = GAMES[state.game].boards;
+    for (var i = 0; i < list.length; i++) if (list[i].id === state.board) return list[i];
+    state.board = list[0].id;
+    return list[0];
+  }
+
+  function row(e, isMe) {
+    var top = e.rank <= 3;
+    var plat = e.platform === "android" ? ANDROID_ICON + "Android" : e.platform === "ios" ? IOS_ICON + "iPhone" : "";
+    return '<li class="' + (top ? "r" + e.rank : "") + (isMe ? " me" : "") + '">' +
+      '<span class="rank">' + (top ? '<span class="medal">' + e.rank + "</span>" : e.rank) + "</span>" +
+      '<span class="flag" title="' + esc(e.country || "") + '">' + flag(e.country) + "</span>" +
+      '<span class="who"><div class="name">' + esc(e.name) + (isMe ? " · " + t("you") : "") + '</div><div class="plat">' + plat + "</div></span>" +
+      '<span class="score">' + fmt(e.score) + "</span></li>";
+  }
+
+  function renderControls() {
+    document.body.setAttribute("data-game", state.game);
+    var g = GAMES[state.game];
+    document.title = (state.game === "taplift" ? t("tlTitle") : t("htTitle")) + " · MiniFabrika";
+    el("h1").textContent = state.game === "taplift" ? t("tlTitle") : t("htTitle");
+    el("sub").textContent = t("sub");
+    el("foot").textContent = t("foot");
+    el("privacy").textContent = t("privacy");
+    el("privacy").href = g.privacy;
+    el("ios").href = g.ios;
+    el("android").href = g.android;
+
+    var buttons = document.querySelectorAll(".games button");
+    for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute("aria-pressed", String(buttons[i].getAttribute("data-game") === state.game));
+
+    var b = board();
+    el("boards").innerHTML = g.boards.map(function (x) {
+      return '<button type="button" class="chip" data-board="' + x.id + '" aria-pressed="' + (x.id === b.id) + '">' + esc(TR ? x.tr : x.en) + "</button>";
+    }).join("");
+    el("periods").hidden = !!b.seeded;
+    el("periods").innerHTML = PERIODS.map(function (p) {
+      return '<button type="button" data-period="' + p.id + '" aria-pressed="' + (p.id === state.period) + '">' + (TR ? p.tr : p.en) + "</button>";
+    }).join("");
+    el("course").textContent = b.seeded === "day" ? t("todayCourse") : b.seeded === "week" ? t("weekCourse") : "";
+    el("course").hidden = !b.seeded;
+
+    var q = new URLSearchParams();
+    q.set("game", state.game); q.set("board", b.id);
+    if (!b.seeded) q.set("period", state.period);
+    history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash);
+  }
+
+  function skeleton() {
+    var s = "";
+    for (var i = 0; i < 6; i++) s += '<li><span class="skeleton"></span><span></span><span class="skeleton" style="width:' + (50 + (i * 13) % 40) + '%"></span><span class="skeleton" style="width:48px"></span></li>';
+    el("list").innerHTML = s;
+  }
+
+  function load(showSkeleton) {
+    var b = board();
+    if (controller) controller.abort();
+    controller = "AbortController" in window ? new AbortController() : null;
+    if (showSkeleton) { skeleton(); el("mineCard").hidden = true; el("total").textContent = ""; el("updated").textContent = ""; }
+    var url = API + "/v1/leaderboard?game=" + state.game + "&board=" + b.id +
+      "&period=" + (b.seeded ? "current" : state.period) + "&limit=100&lang=" + LANG + (ME ? "&player=" + encodeURIComponent(ME) : "");
+    fetch(url, controller ? { signal: controller.signal } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.ok) throw new Error(data.error || "error");
+        if (!data.entries.length) {
+          el("list").innerHTML = '<li style="display:block"><div class="state"><strong>' + t("empty") + "</strong>" + t("emptyBody") + "</div></li>";
+        } else {
+          el("list").innerHTML = data.entries.map(function (e) { return row(e, !!e.mine); }).join("");
+        }
+        var showMine = data.me && !data.entries.some(function (e) { return e.mine; });
+        el("mineCard").hidden = !showMine;
+        if (showMine) el("mine").innerHTML = row({ rank: data.me.rank, name: data.me.name, score: data.me.score, country: null, platform: data.me.platform || "" }, true);
+        el("total").textContent = data.total ? fmt(data.total) + t("players") : "";
+        el("updated").textContent = t("updated") + new Date().toLocaleTimeString(TR ? "tr-TR" : "en-US", { hour: "2-digit", minute: "2-digit" });
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        el("list").innerHTML = '<li style="display:block"><div class="state"><strong>' + t("error") + "</strong>" + t("errorBody") +
+          '<br><button type="button" class="chip" id="retry" style="margin-top:12px">' + t("retry") + "</button></div></li>";
+      });
+  }
+
+  function select(change) {
+    for (var k in change) state[k] = change[k];
+    renderControls();
+    load(true);
+  }
+
+  document.addEventListener("click", function (e) {
+    var target = e.target.closest ? e.target.closest("button") : null;
+    if (!target) return;
+    if (target.id === "retry") return load(true);
+    if (target.hasAttribute("data-game") && target.parentNode.classList.contains("games")) return select({ game: target.getAttribute("data-game"), board: null });
+    if (target.hasAttribute("data-board")) return select({ board: target.getAttribute("data-board") });
+    if (target.hasAttribute("data-period")) return select({ period: target.getAttribute("data-period") });
+  });
+
+  el("h1").textContent = t("h1");
+  renderControls();
+  load(true);
+  timer = setInterval(function () { if (!document.hidden) load(false); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(false); });
+})();
+</script>
+</body>
+</html>
