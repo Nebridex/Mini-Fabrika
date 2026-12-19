@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Analitik · MiniFabrika</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  .viz-root, :root {
+    color-scheme: light;
+    --bg:#F7F4EF; --card:#fff; --text:#26222F; --muted:#6F6879; --line:#E9E2D8; --soft:#F3EFE9;
+    --accent:#6A4CF5; --accent-soft:#EEE9FF;
+    --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+    --good:#0a8a3a; --bad:#c43c3c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:22px 16px 60px; }
+  h1 { font-size:26px; margin:0; }
+  h2 { font-size:17px; margin:0 0 4px; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 12px; line-height:1.45; }
+  .top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; justify-content:space-between; margin-bottom:16px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .seg { display:inline-flex; background:var(--line); border-radius:12px; padding:3px; gap:3px; }
+  .seg button { border:0; background:transparent; border-radius:9px; padding:8px 12px; font:inherit; font-weight:700; font-size:14px; color:var(--muted); cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .btn { border:0; background:var(--card); color:var(--text); border-radius:10px; padding:9px 12px; font:inherit; font-weight:700; font-size:14px;
+         cursor:pointer; box-shadow:0 0 0 1px var(--line) inset; }
+  .btn.primary { background:var(--accent); color:#fff; box-shadow:none; }
+  .grid { display:grid; gap:14px; }
+  .kpis { grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); margin-bottom:14px; }
+  .kpi { background:var(--card); border-radius:16px; padding:14px 16px; box-shadow:0 4px 18px rgba(40,30,50,.05); }
+  .kpi .label { color:var(--muted); font-size:13px; font-weight:600; }
+  .kpi .value { font-size:28px; font-weight:800; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .kpi .note { color:var(--muted); font-size:12px; margin-top:2px; }
+  .card { background:var(--card); border-radius:18px; padding:16px 16px 14px; box-shadow:0 4px 18px rgba(40,30,50,.05); min-width:0; }
+  .two { grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); margin-bottom:14px; }
+  .three { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); margin-bottom:14px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 8px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; border-top:0; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--soft); }
+  .bar { display:grid; grid-template-columns:150px 1fr 74px; gap:10px; align-items:center; margin:7px 0; font-size:14px; }
+  .bar .track { height:14px; background:var(--soft); border-radius:4px; overflow:hidden; }
+  .bar .fill { height:100%; background:var(--series-1); border-radius:0 4px 4px 0; }
+  .bar .v { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .bar .v b { color:var(--text); }
+  .chart { position:relative; }
+  .chart svg { display:block; width:100%; height:170px; overflow:visible; }
+  .chart .axis { font-size:11px; fill:var(--muted); }
+  .chart .gridline { stroke:var(--line); stroke-width:1; }
+  .tip { position:absolute; pointer-events:none; background:var(--text); color:#fff; font-size:12px; padding:6px 8px; border-radius:8px;
+         white-space:nowrap; transform:translate(-50%,-110%); opacity:0; transition:opacity .1s; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:var(--soft); font-size:12px; font-weight:700; color:var(--muted); }
+  .pill.ios { background:#E8F1FD; color:#1E5FAD; } .pill.android { background:#E6F6EE; color:#13723D; }
+  .login { max-width:420px; margin:12vh auto; background:var(--card); border-radius:20px; padding:26px; box-shadow:0 8px 30px rgba(40,30,50,.08); }
+  .login input { width:100%; padding:12px; font:inherit; font-size:16px; border-radius:12px; border:1.5px solid var(--line); margin:12px 0; }
+  .err { color:var(--bad); font-size:14px; min-height:20px; }
+  .players-tools { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .players-tools input, .players-tools select { padding:8px 10px; font:inherit; font-size:14px; border-radius:10px; border:1.5px solid var(--line); background:var(--card); }
+  .scroll { overflow-x:auto; }
+  dialog { border:0; border-radius:20px; padding:0; width:min(760px, 96vw); max-height:90vh; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(30,20,40,.35); }
+  .dlg-head { position:sticky; top:0; background:var(--card); padding:16px 18px 10px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:10px; }
+  .dlg-body { padding:12px 18px 20px; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px 14px; margin:6px 0 14px; font-size:14px; }
+  .facts div span { display:block; color:var(--muted); font-size:12px; }
+  .session { margin:14px 0 4px; font-weight:800; font-size:14px; color:var(--muted); }
+  .ev { display:grid; grid-template-columns:52px 1fr; gap:10px; padding:5px 0; border-top:1px dashed var(--line); font-size:14px; }
+  .ev time { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .ev.run b { color:var(--accent); }
+  .muted { color:var(--muted); }
+  .empty { color:var(--muted); font-size:14px; padding:10px 0; }
+  @media (max-width:520px) { .kpis { grid-template-columns:1fr 1fr; } .kpi .value { font-size:22px; } .bar { grid-template-columns:110px 1fr 64px; } }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+</style>
+</head>
+<body class="viz-root">
+<div id="login" class="login" hidden>
+  <h1>Oyun analitiği</h1>
+  <p class="hint">MiniFabrika yönetim paneli. Bu sayfa yalnızca yönetici anahtarıyla açılır.</p>
+  <form id="loginForm">
+    <label for="token" class="sr">Yönetici anahtarı</label>
+    <input id="token" type="password" autocomplete="current-password" placeholder="Yönetici anahtarı">
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary" type="submit" style="width:100%">Giriş</button>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <div class="top">
+    <div>
+      <h1>Oyun analitiği</h1>
+      <div class="hint" id="updated" style="margin:2px 0 0"></div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="gameSeg" role="group" aria-label="Oyun">
+        <button data-game="taplift" aria-pressed="true">Tap &amp; Lift</button>
+        <button data-game="hoppytwins" aria-pressed="false">Hoppy Twins</button>
+      </div>
+      <div class="seg" id="daysSeg" role="group" aria-label="Dönem">
+        <button data-days="7" aria-pressed="false">7 gün</button>
+        <button data-days="30" aria-pressed="true">30 gün</button>
+        <button data-days="90" aria-pressed="false">90 gün</button>
+      </div>
+      <button class="btn" id="refresh">Yenile</button>
+      <button class="btn" id="logout">Çıkış</button>
+    </div>
+  </div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="grid three">
+    <section class="card"><h2>Günlük aktif oyuncu</h2><p class="hint">O gün oyunu açan farklı oyuncu sayısı (Türkiye saati).</p><div class="chart" id="chActive"></div></section>
+    <section class="card"><h2>Yeni oyuncu</h2><p class="hint">Oyunu o gün ilk kez açanlar.</p><div class="chart" id="chNew"></div></section>
+    <section class="card"><h2>Oynanan oyun</h2><p class="hint">Biten oyun (koşu/bölüm) sayısı.</p><div class="chart" id="chRuns"></div></section>
+  </div>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Oyuncular ne kadar ilerliyor?</h2>
+      <p class="hint">Oyunu açan tüm oyuncuların yüzde kaçı bu aşamaya ulaştı.</p>
+      <div id="funnel"></div>
+    </section>
+    <section class="card">
+      <h2>Geri dönüş</h2>
+      <p class="hint">İlk açtıkları güne göre gruplar: 1, 3 ve 7 gün sonra oyuna dönenlerin oranı.</p>
+      <div class="scroll" id="retention"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-bottom:14px">
+    <h2>Oyunu bırakanlar</h2>
+    <p class="hint">Son 3 gündür hiç açmayan oyuncular: en son nerede kaldılar, kaç oyun oynayıp bıraktılar.</p>
+    <div class="grid three" id="left" style="margin:0"></div>
+  </section>
+
+  <div class="grid two">
+    <section class="card"><h2>Modlar</h2><p class="hint">Seçilen dönemde biten oyunlar.</p><div class="scroll" id="modes"></div></section>
+    <section class="card"><h2>Ekranlar</h2><p class="hint">Hangi ekran kaç kez açıldı, kaç farklı oyuncu girdi.</p><div class="scroll" id="screens"></div></section>
+  </div>
+
+  <div class="grid three">
+    <section class="card"><h2>Olaylar</h2><p class="hint">Seçilen dönemdeki tüm olay türleri.</p><div class="scroll" id="events"></div></section>
+    <section class="card"><h2>Platform ve sürüm</h2><div id="platforms"></div></section>
+    <section class="card"><h2>Ülkeler</h2><div id="countries"></div></section>
+  </div>
+
+  <section class="card">
+    <h2>Oyuncular</h2>
+    <p class="hint">Bir oyuncuya dokun: ne zaman ne yaptığını adım adım gör. İsimler oyuncu kimliğinden otomatik üretilir (sıralamadaki isimle aynı).</p>
+    <div class="players-tools">
+      <select id="sort" aria-label="Sırala">
+        <option value="last_seen">Son görülen</option>
+        <option value="first_seen">En yeni oyuncu</option>
+        <option value="runs">En çok oyun</option>
+        <option value="best">En yüksek skor</option>
+        <option value="play">En uzun süre</option>
+        <option value="days">En çok gün</option>
+      </select>
+      <input id="search" type="search" placeholder="İsim veya oyuncu kimliği" aria-label="Ara">
+    </div>
+    <div class="scroll" id="players"></div>
+    <div style="margin-top:10px"><button class="btn" id="more" hidden>Daha fazla</button></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-head"><div><h2 id="dlgTitle"></h2><div class="hint" id="dlgSub" style="margin:2px 0 0"></div></div>
+    <button class="btn" id="dlgClose" aria-label="Kapat">✕</button></div>
+  <div class="dlg-body" id="dlgBody"></div>
+</dialog>
+
+<script>
+const API = "https://minifabrika-games.oz-cht-t.workers.dev";
+const KEY = "mf.admin.token";
+const state = { game: localStorage.getItem("mf.admin.game") || "taplift", days: 30, sort: "last_seen", offset: 0, players: [] };
+
+const SCREENS = { menu: "Menü", game: "Oyun", results: "Sonuç", modes: "Modlar", collection: "Koleksiyon", missions: "Görevler",
+  settings: "Ayarlar", ranking: "Sıralama", challenge: "Meydan okuma", shop: "Mağaza", tutorial: "Eğitim", pause: "Duraklatma",
+  wheel: "Şans çarkı", daily: "Günlük", calendar: "Takvim", games: "Diğer oyunlar", "-": "—" };
+const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı", screen: "Ekran", run_start: "Oyuna başladı",
+  run_end: "Oyun bitti", revive: "Devam (reklam)", ad: "Ödüllü reklam", purchase: "Satın alma", unlock: "Kilit açtı",
+  reward: "Ödül aldı", share: "Paylaştı", tutorial: "Eğitim", level_up: "Seviye atladı", setting: "Ayar değişti",
+  notif: "Bildirim izni", challenge: "Meydan okuma", select: "Seçim yaptı", more_games: "Diğer oyunlar", "-": "—" };
+const REASONS = { forfeit: "rakip çıktı", crash: "çarptı", time: "süre doldu", quit: "yarıda bıraktı", duel: "düello", zen: "zen bitti", win: "kazandı", fail: "kaybetti" };
+const MODES = { endless: "Sonsuz", daily: "Günlük", challenge: "Meydan okuma", tutorial: "Eğitim", classic: "Klasik", oneHand: "Tek El",
+  quick: "Hızlı Tur", weekly: "Haftalık", zen: "Zen", mirror: "Ayna", coop: "Ortak", duel: "Düello", ghost: "Hayalet" };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => (n ?? 0).toLocaleString("tr-TR");
+const pct = (a, b) => "%" + (b ? Math.round((a / b) * 100) : 0);
+const flag = (cc) => cc && cc.length === 2 ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : "🏳️";
+const dur = (ms) => { const m = Math.round((ms || 0) / 60000); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`; };
+const when = (ts) => new Date(ts).toLocaleString("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+const ago = (ts) => { const d = Date.now() - ts; if (d < 3600e3) return `${Math.max(1, Math.round(d / 60e3))} dk önce`;
+  if (d < 86400e3) return `${Math.round(d / 3600e3)} sa önce`; return `${Math.round(d / 86400e3)} gün önce`; };
+
+async function api(path) {
+  const token = localStorage.getItem(KEY);
+  const res = await fetch(API + path, { headers: { Authorization: "Bearer " + token } });
+  if (res.status === 401 || res.status === 503) { const e = new Error("auth"); e.status = res.status; throw e; }
+  const body = await res.json();
+  if (!body.ok) throw new Error(body.error || "error");
+  return body;
+}
+
+// ---------------------------------------------------------------- login
+function showLogin(msg) {
+  $("app").hidden = true; $("login").hidden = false; $("loginErr").textContent = msg || ""; $("token").focus();
+}
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  localStorage.setItem(KEY, $("token").value.trim());
+  $("token").value = "";
+  start();
+});
+$("logout").onclick = () => { localStorage.removeItem(KEY); showLogin(""); };
+
+// ---------------------------------------------------------------- controls
+function press(seg, attr, value) { for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset[attr] === String(value)); }
+$("gameSeg").onclick = (e) => { const g = e.target.dataset?.game; if (!g) return; state.game = g; localStorage.setItem("mf.admin.game", g); press($("gameSeg"), "game", g); load(); };
+$("daysSeg").onclick = (e) => { const d = e.target.dataset?.days; if (!d) return; state.days = +d; press($("daysSeg"), "days", d); loadSummary(); };
+$("refresh").onclick = () => load();
+$("sort").onchange = () => { state.sort = $("sort").value; loadPlayers(true); };
+let searchTimer; $("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPlayers(true), 300); };
+$("more").onclick = () => loadPlayers(false);
+$("dlgClose").onclick = () => $("dlg").close();
+
+async function start() {
+  if (!localStorage.getItem(KEY)) return showLogin("");
+  press($("gameSeg"), "game", state.game);
+  try { await load(); $("login").hidden = true; $("app").hidden = false; }
+  catch (e) { showLogin(e.status === 503 ? "Sunucuda yönetici anahtarı tanımlı değil." : e.message === "auth" ? "Anahtar yanlış." : "Bağlanılamadı: " + e.message); }
+}
+
+async function load() { await Promise.all([loadSummary(), loadPlayers(true)]); }
+
+// ---------------------------------------------------------------- summary
+async function loadSummary() {
+  const s = await api(`/v1/admin/summary?game=${state.game}&days=${state.days}`);
+  $("updated").textContent = "Güncellendi: " + when(s.now);
+  const t = s.totals || {};
+  const players = t.players || 0;
+  const kpis = [
+    ["Toplam oyuncu", fmt(players), `${fmt(t.new_7d)} yeni (7 gün)`],
+    ["Bugün aktif", fmt(t.active_today), `bugün yeni: ${fmt(t.new_today)}`],
+    ["Son 7 gün aktif", fmt(t.active_7d), `30 gün: ${fmt(t.active_30d)}`],
+    ["Oynanan oyun", fmt(t.runs), `oyuncu başına ${players ? (t.runs / players).toFixed(1) : 0}`],
+    ["Toplam oynama", dur(t.play_ms), `oyuncu başına ${dur(players ? t.play_ms / players : 0)}`],
+    ["Oturum", fmt(t.sessions), `oyuncu başına ${players ? (t.sessions / players).toFixed(1) : 0}`],
+    ["Hiç oynamadan çıkan", fmt(t.never_played), pct(t.never_played, players) + " oyuncu"],
+    ["2+ gün gelen", fmt(t.returned), pct(t.returned, players) + " oyuncu"],
+  ];
+  $("kpis").innerHTML = kpis.map(([l, v, n]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("");
+
+  barChart($("chActive"), s.series, "active", "aktif oyuncu", "line");
+  barChart($("chNew"), s.series, "new", "yeni oyuncu", "bar");
+  barChart($("chRuns"), s.series, "runs", "oyun", "bar");
+
+  // Funnel
+  const f = s.funnel || {}; const base = f.opened || 0;
+  const steps = [["Oyunu açtı", f.opened], ["1 oyun oynadı", f.r1], ["3 oyun", f.r3], ["10 oyun", f.r10], ["25 oyun", f.r25],
+    ["100 oyun", f.r100], ["2 farklı günde geldi", f.day2], ["7 farklı günde geldi", f.day7]];
+  $("funnel").innerHTML = base ? steps.map(([l, v]) => hbar(l, v || 0, base, pct(v || 0, base))).join("") : empty();
+
+  // Retention
+  const r = s.retention || [];
+  $("retention").innerHTML = r.length ? `<table><thead><tr><th>İlk gün</th><th class="n">Oyuncu</th><th class="n">1. gün</th><th class="n">3. gün</th><th class="n">7. gün</th></tr></thead><tbody>${
+    r.slice().reverse().map((c) => `<tr><td>${c.day.slice(5).split("-").reverse().join(".")}</td><td class="n">${c.players}</td>${
+      ["d1", "d3", "d7"].map((k) => `<td class="n">${c[k] === null ? '<span class="muted">—</span>' : `${pct(c[k], c.players)} <span class="muted">(${c[k]})</span>`}</td>`).join("")}</tr>`).join("")
+  }</tbody></table>` : empty();
+
+  // Left
+  const L = s.left || {};
+  const leftTotal = L.total || 0;
+  const whereRows = (L.where || []).map((w) => `<tr><td>${esc(SCREENS[w.screen] || w.screen)}</td><td>${esc(EVENTS[w.event] || w.event)}</td><td class="n">${w.n} <span class="muted">${pct(w.n, leftTotal)}</span></td></tr>`).join("");
+  const order = ["0", "1-2", "3-5", "6-10", "11-25", "26-100", "100+"];
+  const runRows = order.map((b) => (L.runs || []).find((x) => x.bucket === b)).filter(Boolean);
+  const lastRun = Object.entries(L.lastRun || {}).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  $("left").innerHTML = `
+    <div><div class="kpi" style="box-shadow:none;background:var(--soft)"><div class="label">Bırakan oyuncu</div><div class="value">${fmt(leftTotal)}</div><div class="note">${pct(leftTotal, players)} oyuncu</div></div>
+      <h2 style="margin-top:14px">Kaç oyun oynayıp bıraktılar</h2>
+      ${runRows.length ? runRows.map((x) => hbar(x.bucket === "0" ? "Hiç oynamadan" : `${x.bucket} oyun`, x.n, leftTotal, `${x.n}`)).join("") : empty()}</div>
+    <div><h2>En son ekran ve hareket</h2>${whereRows ? `<table><thead><tr><th>Ekran</th><th>Son hareket</th><th class="n">Oyuncu</th></tr></thead><tbody>${whereRows}</tbody></table>` : empty()}</div>
+    <div><h2>Son oyunları</h2><p class="hint">Bırakmadan önceki son oyunun modu ve nasıl bittiği.</p>${lastRun.length ? `<table><tbody>${lastRun.map(([k, n]) => {
+      const [m, r] = k.split(" · "); return `<tr><td>${esc(MODES[m] || m)}</td><td>${esc(REASONS[r] || r)}</td><td class="n">${n}</td></tr>`; }).join("")}</tbody></table>` : empty()}</div>`;
+
+  // Modes, screens, events
+  $("modes").innerHTML = (s.modes || []).length ? `<table><thead><tr><th>Mod</th><th class="n">Oyun</th><th class="n">Ort. skor</th><th class="n">En yüksek</th><th class="n">Ort. süre</th></tr></thead><tbody>${
+    s.modes.map((m) => `<tr><td>${esc(MODES[m.mode] || m.mode)}</td><td class="n">${fmt(m.runs)}</td><td class="n">${fmt(m.avg_score)}</td><td class="n">${fmt(m.max)}</td><td class="n">${m.avg_dur} sn</td></tr>`).join("")}</tbody></table>` : empty();
+  $("screens").innerHTML = (s.screens || []).length ? `<table><thead><tr><th>Ekran</th><th class="n">Açılış</th><th class="n">Oyuncu</th></tr></thead><tbody>${
+    s.screens.map((x) => `<tr><td>${esc(SCREENS[x.screen] || x.screen)}</td><td class="n">${fmt(x.n)}</td><td class="n">${fmt(x.players)}</td></tr>`).join("")}</tbody></table>` : empty();
+  $("events").innerHTML = (s.events || []).length ? `<table><thead><tr><th>Olay</th><th class="n">Sayı</th><th class="n">Oyuncu</th></tr></thead><tbody>${
+    s.events.map((x) => `<tr><td>${esc(EVENTS[x.name] || x.name)}</td><td class="n">${fmt(x.n)}</td><td class="n">${fmt(x.players)}</td></tr>`).join("")}</tbody></table>` : empty();
+  const totalP = (s.platforms || []).reduce((a, b) => a + b.n, 0);
+  $("platforms").innerHTML = ((s.platforms || []).map((p) => hbar(p.platform === "ios" ? "iPhone" : "Android", p.n, totalP, `${p.n} · ${pct(p.n, totalP)}`)).join("") || empty()) +
+    ((s.versions || []).length ? `<table style="margin-top:10px"><thead><tr><th>Sürüm</th><th class="n">Oyuncu</th></tr></thead><tbody>${
+      s.versions.map((v) => `<tr><td>${v.platform === "ios" ? "iPhone" : "Android"} ${esc(v.version)}</td><td class="n">${v.n}</td></tr>`).join("")}</tbody></table>` : "");
+  $("countries").innerHTML = (s.countries || []).map((c) => hbar(`${flag(c.country)} ${c.country}`, c.n, players, `${c.n}`)).join("") || empty();
+}
+
+function empty() { return '<div class="empty">Henüz veri yok.</div>'; }
+function hbar(label, value, max, text) {
+  const w = max ? Math.max(value ? 1.5 : 0, (value / max) * 100) : 0;
+  return `<div class="bar"><div>${esc(label)}</div><div class="track"><div class="fill" style="width:${w}%"></div></div><div class="v"><b>${esc(text)}</b></div></div>`;
+}
+
+/** One series, one axis: bars (counts per day) or a line (daily actives). Hover shows the day's value. */
+function barChart(el, series, key, unit, kind) {
+  const W = 360, H = 170, padL = 30, padB = 22, padT = 10;
+  const n = series.length;
+  const max = Math.max(1, ...series.map((d) => d[key]));
+  const nice = Math.ceil(max / 4) * 4 || 4;
+  const x = (i) => padL + (i + 0.5) * ((W - padL) / n);
+  const y = (v) => padT + (H - padT - padB) * (1 - v / nice);
+  const bw = Math.max(2, (W - padL) / n - 2);
+  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(unit)}">`;
+  for (let g = 0; g <= 4; g++) {
+    const v = (nice / 4) * g;
+    s += `<line class="gridline" x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  }
+  if (kind === "line") {
+    const pts = series.map((d, i) => `${x(i)},${y(d[key])}`).join(" ");
+    s += `<polyline points="${pts}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  } else {
+    series.forEach((d, i) => {
+      if (!d[key]) return;
+      const top = y(d[key]), bottom = y(0), r = Math.min(4, bw / 2, bottom - top);
+      s += `<path d="M${x(i) - bw / 2},${bottom} V${top + r} Q${x(i) - bw / 2},${top} ${x(i) - bw / 2 + r},${top} H${x(i) + bw / 2 - r} Q${x(i) + bw / 2},${top} ${x(i) + bw / 2},${top + r} V${bottom} Z" fill="var(--series-1)"/>`;
+    });
+  }
+  const labelEvery = Math.ceil(n / 6);
+  series.forEach((d, i) => { if (i % labelEvery === 0 || i === n - 1) s += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="middle">${d.day.slice(8)}.${d.day.slice(5, 7)}</text>`; });
+  s += `<line id="hl" x1="0" x2="0" y1="${padT}" y2="${H - padB}" stroke="var(--muted)" stroke-width="1" opacity="0"/>`;
+  s += `<rect x="${padL}" y="0" width="${W - padL}" height="${H}" fill="transparent" class="hit"/></svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), hl = el.querySelector("#hl");
+  const move = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    const i = Math.min(n - 1, Math.max(0, Math.floor((px - padL) / ((W - padL) / n))));
+    const d = series[i];
+    hl.setAttribute("x1", x(i)); hl.setAttribute("x2", x(i)); hl.setAttribute("opacity", 0.5);
+    tip.innerHTML = `${d.day.slice(8)}.${d.day.slice(5, 7)} · <b>${fmt(d[key])}</b> ${unit}`;
+    tip.style.left = ((x(i) / W) * r.width) + "px"; tip.style.top = ((y(d[key]) / H) * r.height) + "px"; tip.style.opacity = 1;
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerleave", () => { tip.style.opacity = 0; hl.setAttribute("opacity", 0); });
+}
+
+// ---------------------------------------------------------------- players
+async function loadPlayers(reset) {
+  if (reset) { state.offset = 0; state.players = []; }
+  const q = encodeURIComponent($("search").value.trim());
+  const r = await api(`/v1/admin/players?game=${state.game}&sort=${state.sort}&limit=100&offset=${state.offset}&q=${q}`);
+  state.players = state.players.concat(r.players);
+  state.offset += 100;
+  $("more").hidden = !r.more || !!q;
+  const rows = state.players.map((p, i) => `<tr class="click" data-i="${i}">
+    <td><b>${esc(p.name)}</b><div class="muted" style="font-size:12px">${flag(p.country)} <span class="pill ${p.platform}">${p.platform === "ios" ? "iPhone" : "Android"}</span> ${esc(p.version || "")}</div></td>
+    <td class="n">${fmt(p.runs)}</td><td class="n">${fmt(p.best)}</td><td class="n">${dur(p.play_ms)}</td><td class="n">${p.days}</td>
+    <td>${esc(SCREENS[p.last_screen] || p.last_screen || "—")}<div class="muted" style="font-size:12px">${esc(EVENTS[p.last_event] || p.last_event || "")}</div></td>
+    <td class="n">${ago(p.last_seen)}<div class="muted" style="font-size:12px">ilk: ${when(p.first_seen)}</div></td></tr>`).join("");
+  $("players").innerHTML = state.players.length ? `<table><thead><tr><th>Oyuncu</th><th class="n">Oyun</th><th class="n">En iyi</th><th class="n">Süre</th><th class="n">Gün</th><th>En son</th><th class="n">Görülme</th></tr></thead><tbody>${rows}</tbody></table>` : empty();
+  for (const tr of $("players").querySelectorAll("tr.click")) tr.onclick = () => openPlayer(state.players[+tr.dataset.i]);
+}
+
+function describe(e) {
+  const p = e.props || {};
+  const mode = p.mode ? (MODES[p.mode] || p.mode) : "";
+  switch (e.name) {
+    case "session_start": return p.first ? "<b>Oyunu ilk kez açtı</b>" : "Oyunu açtı";
+    case "session_end": return `Oyundan çıktı${p.dur ? ` · ${Math.round(p.dur / 60)} dk kaldı` : ""}`;
+    case "screen": return `Ekran: ${esc(SCREENS[p.s] || p.s)}`;
+    case "run_start": return `Oyuna başladı · ${esc(mode)}${p.n ? ` · ${p.n}. oyunu` : ""}`;
+    case "run_end": return `<b>Oyun bitti</b> · ${esc(mode)} · skor <b>${fmt(p.score)}</b>${p.dur ? ` · ${Math.round(p.dur)} sn` : ""}${p.reason ? ` · ${esc(REASONS[p.reason] || p.reason)}` : ""}${p.best ? " · <b>rekor!</b>" : ""}`;
+    case "revive": return `Devam etme: ${esc({ offered: "teklif edildi", watched: "reklam izledi", free: "reklamsız devam etti", declined: "istemedi", failed: "reklam yok" }[p.r] || p.r)}`;
+    case "ad": return `Ödüllü reklam (${esc(p.place)}): ${p.ok ? "izledi" : "izlemedi"}`;
+    case "purchase": return `Satın alma ${esc(p.item)}: ${esc({ success: "başarılı", cancelled: "vazgeçti", failed: "başarısız", pending: "onay bekliyor", unavailable: "mağaza yok", started: "başlattı" }[p.r] || p.r)}`;
+    case "unlock": return `Kilit açtı: ${esc(p.kind)} ${esc(p.id)}${p.via ? ` (${esc(p.via)})` : ""}`;
+    case "reward": return `Ödül: ${esc(p.kind)}${p.stars ? ` +${p.stars}` : ""}`;
+    case "share": return `Paylaştı: ${esc(p.kind)}`;
+    case "tutorial": return `Eğitim: ${esc(p.step)}`;
+    case "level_up": return `Seviye ${esc(p.level)} oldu`;
+    case "setting": return `Ayar: ${esc(p.key)} ${p.on === false ? "kapalı" : p.on === true ? "açık" : esc(p.value ?? "")}`;
+    case "notif": return `Bildirim izni: ${p.granted ? "verdi" : "vermedi"}`;
+    case "challenge": return `Meydan okuma: ${esc(p.r)}`;
+    case "select": return `Seçti: ${esc(p.kind)} ${esc(p.id)}`;
+    case "more_games": return `Diğer oyunumuza baktı (${esc(p.app)})`;
+    default: return `${esc(e.name)} ${esc(JSON.stringify(p))}`;
+  }
+}
+
+async function openPlayer(p) {
+  $("dlgTitle").textContent = p.name;
+  $("dlgSub").textContent = p.player;
+  $("dlgBody").innerHTML = '<div class="empty">Yükleniyor…</div>';
+  $("dlg").showModal();
+  const r = await api(`/v1/admin/player?game=${state.game}&player=${encodeURIComponent(p.player)}`);
+  const info = r.player;
+  const facts = [["Platform", `${info.platform === "ios" ? "iPhone" : "Android"} ${esc(info.version || "")}`], ["Cihaz", `${esc(info.device || "—")} · ${esc(info.os || "")}`],
+    ["Ülke / dil", `${flag(info.country)} ${esc(info.country || "—")} · ${esc(info.lang || "")}`], ["İlk açılış", when(info.first_seen)],
+    ["Son görülme", `${when(info.last_seen)} (${ago(info.last_seen)})`], ["Gün sayısı", info.days], ["Oturum", info.sessions],
+    ["Oyun", info.runs], ["En yüksek skor", fmt(info.best)], ["Oynama süresi", dur(info.play_ms)]];
+  let html = `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join("")}</div>`;
+  html += `<h2>Zaman çizelgesi</h2><p class="hint">En yeniden eskiye, oturumlara ayrılmış (en fazla son 1000 olay).</p>`;
+  let lastKey = null;
+  for (const e of r.events) {
+    const dayKey = new Date(e.ts).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
+    const key = dayKey + "|" + (e.session || "");
+    if (key !== lastKey) { html += `<div class="session">${dayKey}</div>`; lastKey = key; }
+    const t = new Date(e.ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+    html += `<div class="ev ${e.name.startsWith("run") ? "run" : ""}"><time>${t}</time><div>${describe(e)}</div></div>`;
+  }
+  $("dlgBody").innerHTML = html;
+}
+
+start();
+</script>
+</body>
+</html>
