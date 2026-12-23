@@ -101,6 +101,7 @@
       <div class="seg" id="gameSeg" role="group" aria-label="Oyun">
         <button data-game="taplift" aria-pressed="true">Tap &amp; Lift</button>
         <button data-game="hoppytwins" aria-pressed="false">Hoppy Twins</button>
+        <button data-game="terazi" aria-pressed="false">Terazi</button>
       </div>
       <div class="seg" id="daysSeg" role="group" aria-label="Dönem">
         <button data-days="7" aria-pressed="false">7 gün</button>
@@ -182,14 +183,23 @@ const state = { game: localStorage.getItem("mf.admin.game") || "taplift", days: 
 
 const SCREENS = { menu: "Menü", game: "Oyun", results: "Sonuç", modes: "Modlar", collection: "Koleksiyon", missions: "Görevler",
   settings: "Ayarlar", ranking: "Sıralama", challenge: "Meydan okuma", shop: "Mağaza", tutorial: "Eğitim", pause: "Duraklatma",
-  wheel: "Şans çarkı", daily: "Günlük", calendar: "Takvim", games: "Diğer oyunlar", "-": "—" };
+  wheel: "Şans çarkı", daily: "Günlük", calendar: "Takvim", games: "Diğer oyunlar", map: "Atölyeler", weekly: "Haftalık yarış", weekly_result: "Haftalık sonuç",
+  restore: "Atölye onarımı", winter: "Kış Şenliği", "-": "—" };
 const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı", screen: "Ekran", run_start: "Oyuna başladı",
   run_end: "Oyun bitti", revive: "Devam (reklam)", ad: "Ödüllü reklam", purchase: "Satın alma", unlock: "Kilit açtı",
   reward: "Ödül aldı", share: "Paylaştı", tutorial: "Eğitim", level_up: "Seviye atladı", setting: "Ayar değişti",
-  notif: "Bildirim izni", challenge: "Meydan okuma", select: "Seçim yaptı", more_games: "Diğer oyunlar", "-": "—" };
-const REASONS = { forfeit: "rakip çıktı", crash: "çarptı", time: "süre doldu", quit: "yarıda bıraktı", duel: "düello", zen: "zen bitti", win: "kazandı", fail: "kaybetti" };
+  notif: "Bildirim izni", challenge: "Meydan okuma", select: "Seçim yaptı", more_games: "Diğer oyunlar",
+  app_open: "Oyunu açtı", chapter_complete: "Atölye bitirdi", cosmetic_unlocked: "Görünüm açtı", hint_used: "İpucu kullandı",
+  rewind_used: "Geri sardı", restore_open: "Atölye onarımına baktı", restore_part: "Atölye onardı", wheel_spin: "Çark çevirdi",
+  calendar_claim: "Giriş ödülü aldı", login_reward: "Giriş ödülü aldı", weekly_prize: "Haftalık ödül aldı", ranking_view: "Sıralamaya baktı",
+  interstitial_shown: "Geçiş reklamı", rewarded_offer: "Ödüllü reklam teklifi", rewarded_watched: "Ödüllü reklam izledi",
+  purchase_success: "Satın aldı", purchase_failed: "Satın alma olmadı", share_tapped: "Paylaştı", more_games_click: "Diğer oyunlar",
+  name_set: "Ad seçti", rating_prompt: "Değerlendirme istendi", streak_saved: "Seriyi kurtardı", language: "Dil değiştirdi", "-": "—" };
+const REASONS = { forfeit: "rakip çıktı", crash: "çarptı", time: "süre doldu", quit: "yarıda bıraktı", duel: "düello", zen: "zen bitti", win: "kazandı", fail: "kaybetti",
+  overflow: "kefe doldu", overweight: "hedefi aştı", tipped: "terazi devrildi", mission: "görev tamamlanmadı" };
 const MODES = { endless: "Sonsuz", daily: "Günlük", challenge: "Meydan okuma", tutorial: "Eğitim", classic: "Klasik", oneHand: "Tek El",
-  quick: "Hızlı Tur", weekly: "Haftalık", zen: "Zen", mirror: "Ayna", coop: "Ortak", duel: "Düello", ghost: "Hayalet" };
+  quick: "Hızlı Tur", weekly: "Haftalık", zen: "Zen", mirror: "Ayna", coop: "Ortak", duel: "Düello", ghost: "Hayalet",
+  campaign: "Bölümler", master: "Usta" };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -373,7 +383,8 @@ async function loadPlayers(reset) {
 
 function describe(e) {
   const p = e.props || {};
-  const mode = p.mode ? (MODES[p.mode] || p.mode) : "";
+  const level = state.game === "terazi" && p.level ? ` ${p.level}` : "";
+  const mode = p.mode ? (MODES[p.mode] || p.mode) + level : "";
   switch (e.name) {
     case "session_start": return p.first ? "<b>Oyunu ilk kez açtı</b>" : "Oyunu açtı";
     case "session_end": return `Oyundan çıktı${p.dur ? ` · ${Math.round(p.dur / 60)} dk kaldı` : ""}`;
@@ -392,8 +403,13 @@ function describe(e) {
     case "notif": return `Bildirim izni: ${p.granted ? "verdi" : "vermedi"}`;
     case "challenge": return `Meydan okuma: ${esc(p.r)}`;
     case "select": return `Seçti: ${esc(p.kind)} ${esc(p.id)}`;
+    case "purchase_success": case "purchase_failed": return `${EVENTS[e.name]}: ${esc(p.product)}`;
+    case "rewarded_offer": case "rewarded_watched": return `${EVENTS[e.name]} (${esc(p.placement)})`;
+    case "chapter_complete": return `Atölye bitirdi: ${esc(p.chapter)}`;
+    case "restore_part": return `Atölye onardı: ${esc(p.ws)}. atölye, ${esc(p.part)}. parça`;
+    case "hint_used": case "rewind_used": return `${EVENTS[e.name]}${p.level ? ` · bölüm ${esc(p.level)}` : ""}`;
     case "more_games": return `Diğer oyunumuza baktı (${esc(p.app)})`;
-    default: return `${esc(e.name)} ${esc(JSON.stringify(p))}`;
+    default: return `${esc(EVENTS[e.name] || e.name)} ${Object.keys(p).length ? esc(JSON.stringify(p)) : ""}`;
   }
 }
 
