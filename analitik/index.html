@@ -141,6 +141,8 @@
   <div id="ozet"></div>
 
   <div id="detay" hidden>
+  <div id="fbBox" hidden></div>
+  <div id="srv">
   <div class="grid kpis" id="kpis"></div>
 
   <div class="grid three">
@@ -196,6 +198,7 @@
     <div class="scroll" id="players"></div>
     <div style="margin-top:10px"><button class="btn" id="more" hidden>Daha fazla</button></div>
   </section>
+  </div>
   </div>
 </main>
 
@@ -306,7 +309,7 @@ function delta(now, before) {
 }
 
 async function loadOverview() {
-  const results = await Promise.allSettled(GAMES.map(([id]) => api(`/v1/admin/summary?game=${id}&days=30`)));
+  const [results, fb] = await Promise.all([Promise.allSettled(GAMES.map(([id]) => api(`/v1/admin/summary?game=${id}&days=30`))), firebase(30)]);
   if (state.game !== "ozet") return;
   const denied = results.find((r) => r.status === "rejected" && r.reason.message === "auth");
   if (denied) throw denied.reason;
@@ -314,6 +317,11 @@ async function loadOverview() {
   const games = GAMES.map(([id, name], i) => ({ id, name, ok: results[i].status === "fulfilled",
     days: Object.fromEntries((results[i].value?.series || []).map((d) => [d.day, d])) }));
   const lost = games.filter((g) => !g.ok);
+  const zig = games.find((g) => g.id === "zigsum"), fbOn = zig.ok && fb?.connected && !fb.fbError;
+  if (fbOn) for (const f of fb.series) {
+    const d = zig.days[f.day] || { active: 0, new: 0, runs: 0 };
+    zig.days[f.day] = { ...d, active: (d.active || 0) + f.active, new: (d.new || 0) + f.new, runs: (d.runs || 0) + f.runs };
+  }
   // 30 gündür tek kayıt bile yoksa oyun bu sunucuya veri göndermiyordur: "0" yazmak yanıltır.
   for (const g of games) if (g.ok && !Object.values(g.days).some((d) => d.active || d.runs || d.new)) { g.ok = false; g.silent = true; }
   const live = games.filter((g) => g.ok), silent = games.filter((g) => g.silent);
@@ -342,14 +350,15 @@ async function loadOverview() {
     <p class="hint" style="margin:12px 0 0">Oklar önceki güne göre. Ort.: ondan önceki 7 günün ortalaması.<br>Bugün şu ana kadar: <b>${fmt(sum(0, "new"))}</b> yeni, <b>${fmt(sum(0, "active"))}</b> aktif oyuncu, <b>${fmt(sum(0, "runs"))}</b> oyun.</p>
   </section>
   <div class="grid ozet-grid">
-    <section class="card"><h2>Oyunlara göre dün</h2><p class="hint">Altındaki fark bir önceki güne göre. Ayrıntı için oyunun adına dokun.${silent.length ? ` ${silent.map((g) => esc(g.name)).join(", ")}: son 30 günde veri gelmedi.` : ""}</p>
-      <table class="ozet-table"><thead><tr><th>Oyun</th><th class="n">Yeni</th><th class="n">Aktif</th><th class="n">Oyun sayısı</th></tr></thead><tbody>${byGame}</tbody></table></section>
+    <section class="card"><h2>Oyunlara göre dün</h2><p class="hint">Altındaki fark bir önceki güne göre. Ayrıntı için oyunun adına dokun.${silent.length ? ` ${silent.map((g) => esc(g.name)).join(", ")}: son 30 günde veri gelmedi.` : ""}${fbOn ? " Zigsum 1.0 ve 1.1 Firebase'den gelir, son bir iki gün eksik olabilir." : ""}</p>
+      <table class="ozet-table"><thead><tr><th>Oyun</th><th class="n">Yeni</th><th class="n">Aktif</th><th class="n">Oyun sayısı</th></tr></thead><tbody>${byGame}</tbody></table>${fbOn || !fb ? "" : `<div id="fbAsk" style="margin-top:12px">${fbAskHtml(fb)}</div>`}</section>
     <section class="card"><h2>AdMob kazancı</h2><div id="admob"><div class="empty">Yükleniyor…</div></div></section>
     <section class="card"><h2>Günlük yeni oyuncu</h2><p class="hint">Sunucumuzun ilk kez gördüğü oyuncular: iPhone ve Android birlikte, güncelleme yapan eski oyuncular dahil.</p>
       <table class="ozet-table"><thead><tr><th>Gün</th>${games.map((g) => `<th class="n">${esc(g.name.replace("Tap & Lift", "Tap").replace("Hoppy Twins", "Hoppy"))}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${week}</tbody></table></section>
     <section class="card"><h2>iPhone indirmeleri</h2><p class="hint">App Store'dan ilk kez indirenler. Apple günü ABD saatine göre sayar, veri ertesi gün gelir. "—" henüz gelmedi demek.</p>
       <div id="store"><div class="empty">Yükleniyor…</div></div></section>
   </div>`;
+  wireFbAsk($("ozet"));
   loadStore();
   loadAdmob();
   for (const b of $("ozet").querySelectorAll("[data-open]")) b.onclick = () => { openGame(b.dataset.open); scrollTo(0, 0); };
@@ -375,20 +384,62 @@ async function loadStore() {
 }
 
 // ---------------------------------------------------------------- özet: AdMob kazancı
-const ADMOB_BACK = { tamam: "AdMob bağlandı.", iptal: "Google'da izin verilmedi, bağlantı kurulmadı.", izin: "Rapor okuma izni işaretlenmemiş. Tekrar bağlanıp izin kutusunu işaretle.",
+const ADMOB_BACK = { tamam: "Google hesabı bağlandı.", iptal: "Google'da izin verilmedi, bağlantı kurulmadı.", izin: "Rapor okuma izni işaretlenmemiş. Tekrar bağlanıp izin kutusunu işaretle.",
   suresi: "Bağlantının süresi doldu. Tekrar dene.", istemci: "Google, Client ID ya da Client secret değerini kabul etmedi.", ayar: "Google kayıtları Cloudflare'de eksik.", hata: "Google bağlantısı kurulamadı. Tekrar dene." };
 const ADMOB_ERRORS = { reconnect: "Google bağlantısı sona ermiş. Tekrar bağla.", no_account: "Seçtiğin Google hesabında AdMob hesabı yok. Doğru hesapla tekrar bağla.",
   api_disabled: "Google projesinde AdMob API açık değil. Google Cloud'da AdMob API için Enable de, birkaç dakika sonra Yenile." };
 let admobNote = ADMOB_BACK[new URLSearchParams(location.search).get("admob")] || "";
 if (location.search.includes("admob=")) history.replaceState(null, "", location.pathname);
 
-async function connectAdmob(btn) {
+// ---------------------------------------------------------------- Firebase (yalnızca Zigsum 1.0 ve 1.1)
+const FB_EVENTS = { level_start: "Bölüme başladı", level_complete: "Bölüm bitirdi", daily_start: "Günlük bulmacaya başladı", daily_complete: "Günlük bulmacayı bitirdi",
+  hint_requested: "İpucu istedi", hint_daily_free: "Günlük ücretsiz ipucu", first_open: "İlk kez açtı", session_start: "Oturum başladı", ad_rewarded_show: "Ödüllü reklam açıldı",
+  ad_reward: "Ödüllü reklamı tamamladı", ad_interstitial_show: "Geçiş reklamı", in_app_purchase: "Satın alma", app_update: "Oyunu güncelledi", notifications_permission: "Bildirim izni soruldu",
+  leaderboard_open: "Sıralamayı açtı", app_remove: "Oyunu sildi", os_update: "iOS güncelledi", screenshot: "Ekran görüntüsü aldı" };
+const FB_HIDE = new Set(["user_engagement", "screen_view", "app_open", "ad_impression", "firebase_campaign", "app_store_refund", "app_clear_data"]);
+const firebase = (days) => api(`/v1/admin/firebase?days=${days}`).catch(() => null);
+function fbAskHtml(fb) {
+  if (fb.fbError === "api_disabled") return `<p class="hint" role="status">Zigsum verisi için Google projesinde <b>Google Analytics Data API</b> açılmalı. Açtıktan birkaç dakika sonra Yenile.</p>`;
+  if (fb.fbError) return `<p class="hint" role="status">Zigsum'un Firebase verisi şu an alınamadı (${esc(fb.fbError)}).</p>`;
+  return `<p class="hint">Zigsum'un oyuncu verisi Firebase'de. Burada görmek için Google'a okuma izni ver.</p><button class="btn primary" type="button" data-fb>Firebase'i bağla</button><p class="hint err" data-fbmsg style="margin:6px 0 0"></p>`;
+}
+function wireFbAsk(root) {
+  const b = root.querySelector("[data-fb]");
+  if (b) b.onclick = () => connectAdmob(b, root.querySelector("[data-fbmsg]"));
+}
+function showFirebase(fb, serverPlayers) {
+  const box = $("fbBox"), ok = fb?.connected && !fb.fbError;
+  box.hidden = false;
+  $("srv").hidden = Boolean(ok && !serverPlayers);
+  if (!ok) { box.innerHTML = `<section class="card" style="margin-bottom:14px"><h2>Zigsum verisi</h2>${fb ? fbAskHtml(fb) : '<p class="hint">Firebase verisi alınamadı. Yenile düğmesiyle tekrar dene.</p>'}</section>`; return wireFbAsk(box); }
+  const t = fb.totals, has = Object.fromEntries(fb.series.map((d) => [d.day, d]));
+  const series = Array.from({ length: fb.days }, (_, i) => { const day = dayKey(fb.days - 1 - i); return has[day] || { day, active: 0, new: 0, runs: 0 }; });
+  const per = (v) => t.active ? (v / t.active).toFixed(1).replace(".", ",") : "0";
+  const kpis = [["Aktif oyuncu", fmt(t.active), `son ${fb.days} gün`], ["Yeni oyuncu", fmt(t.new), `son ${fb.days} gün`], ["Bitirilen bulmaca", fmt(t.runs), `oyuncu başına ${per(t.runs)}`],
+    ["Oturum", fmt(t.sessions), `oyuncu başına ${per(t.sessions)}`], ["Toplam oynama", dur(t.play_ms), `oyuncu başına ${dur(t.active ? t.play_ms / t.active : 0)}`]];
+  const events = fb.events.filter((e) => !FB_HIDE.has(e.name));
+  const top = Math.max(1, ...fb.countries.map((c) => c.n));
+  box.innerHTML = `<p class="hint">Zigsum 1.0 ve 1.1, Firebase'den. Son bir iki gün eksik olabilir. Yeni sürümden gelenler ${serverPlayers ? "aşağıda ayrı durur" : "çıkınca burada ayrı görünecek"}.</p>
+    <div class="grid kpis">${kpis.map(([l, v, n]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("")}</div>
+    <div class="grid three"><section class="card"><h2>Günlük aktif oyuncu</h2><p class="hint">O gün oyunu açan farklı oyuncu.</p><div class="chart" id="fbActive"></div></section>
+      <section class="card"><h2>Yeni oyuncu</h2><p class="hint">Oyunu o gün ilk kez açanlar.</p><div class="chart" id="fbNew"></div></section>
+      <section class="card"><h2>Bitirilen bulmaca</h2><p class="hint">Bölümler ve günlük bulmacalar.</p><div class="chart" id="fbRuns"></div></section></div>
+    <div class="grid two"><section class="card"><h2>Olaylar</h2><p class="hint">Seçilen dönemde oyuncuların yaptıkları.</p><div class="scroll">${events.length ? `<table><thead><tr><th>Olay</th><th class="n">Sayı</th><th class="n">Oyuncu</th></tr></thead><tbody>${
+      events.map((e) => `<tr><td>${esc(FB_EVENTS[e.name] || EVENTS[e.name] || e.name)}</td><td class="n">${fmt(e.n)}</td><td class="n">${fmt(e.players)}</td></tr>`).join("")}</tbody></table>` : empty()}</div></section>
+      <section class="card"><h2>Ülkeler</h2><p class="hint">Aktif oyuncu sayısı.</p>${fb.countries.map((c) => hbar(c.country.length === 2 ? `${flag(c.country)} ${c.country}` : "Bilinmiyor", c.n, top, String(c.n))).join("") || empty()}</section></div>
+    ${serverPlayers ? '<h2 style="margin:22px 0 10px">Yeni sürüm (kendi sunucumuz)</h2>' : ""}`;
+  barChart($("fbActive"), series, "active", "aktif oyuncu", "line");
+  barChart($("fbNew"), series, "new", "yeni oyuncu", "bar");
+  barChart($("fbRuns"), series, "runs", "bulmaca", "bar");
+}
+
+async function connectAdmob(btn, msg) {
   btn.disabled = true;
   try {
     const r = await api("/v1/admin/google/start");
     if (!r.url) throw new Error("ayar");
     location.href = r.url;
-  } catch (e) { btn.disabled = false; $("admobMsg").textContent = "Bağlantı başlatılamadı. Tekrar dene."; }
+  } catch (e) { btn.disabled = false; (msg || $("admobMsg")).textContent = "Bağlantı başlatılamadı. Tekrar dene."; }
 }
 
 async function loadAdmob() {
@@ -431,7 +482,11 @@ async function loadAdmob() {
 
 // ---------------------------------------------------------------- summary
 async function loadSummary() {
-  const s = await api(`/v1/admin/summary?game=${state.game}&days=${state.days}`);
+  const game = state.game, days = state.days;
+  if (game !== "zigsum") { $("fbBox").hidden = true; $("srv").hidden = false; }
+  const [s, fb] = await Promise.all([api(`/v1/admin/summary?game=${game}&days=${days}`), game === "zigsum" ? firebase(days) : null]);
+  if (state.game !== game || state.days !== days) return;
+  if (game === "zigsum") showFirebase(fb, (s.totals || {}).players || 0);
   $("updated").textContent = "Güncellendi: " + when(s.now);
   const t = s.totals || {};
   const players = t.players || 0;
