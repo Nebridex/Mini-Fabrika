@@ -83,7 +83,9 @@
   .day-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
   .day-head h2 { margin:0; }
   .lead { font-size:18px; font-weight:800; line-height:1.35; margin:8px 0 14px; text-wrap:pretty; }
-  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .ozet-grid { grid-template-columns:1fr 1fr; margin-bottom:14px; }
+  @media (max-width:760px) { .ozet-grid { grid-template-columns:minmax(0,1fr); } .tiles { grid-template-columns:1fr 1fr; } }
   .tile { background:var(--soft); border-radius:14px; padding:12px; min-width:0; }
   .tile .label { color:var(--muted); font-size:13px; font-weight:600; }
   .tile .value { font-size:28px; font-weight:800; margin:2px 0; font-variant-numeric:tabular-nums; }
@@ -336,18 +338,20 @@ async function loadOverview() {
   <section class="card day-card">
     <div class="day-head"><h2>Dün · ${dayName(dayKey(1), { day: "numeric", month: "long", weekday: "long" })}</h2>${pill}</div>
     <p class="lead">${lead}</p>
-    <div class="tiles">${METRICS.map(([k, l]) => `<div class="tile"><div class="label">${l}</div><div class="value">${fmt(sum(1, k))}</div>${delta(sum(1, k), sum(2, k))}<div class="note">Ort. ${one(avg(k))}</div></div>`).join("")}</div>
+    <div class="tiles">${METRICS.map(([k, l]) => `<div class="tile"><div class="label">${l}</div><div class="value">${fmt(sum(1, k))}</div>${delta(sum(1, k), sum(2, k))}<div class="note">Ort. ${one(avg(k))}</div></div>`).join("")}<div class="tile" id="admobTile"><div class="label">AdMob kazancı</div><div class="value muted">…</div></div></div>
     <p class="hint" style="margin:12px 0 0">Oklar önceki güne göre. Ort.: ondan önceki 7 günün ortalaması.<br>Bugün şu ana kadar: <b>${fmt(sum(0, "new"))}</b> yeni, <b>${fmt(sum(0, "active"))}</b> aktif oyuncu, <b>${fmt(sum(0, "runs"))}</b> oyun.</p>
   </section>
-  <div class="grid two">
+  <div class="grid ozet-grid">
     <section class="card"><h2>Oyunlara göre dün</h2><p class="hint">Altındaki fark bir önceki güne göre. Ayrıntı için oyunun adına dokun.${silent.length ? ` ${silent.map((g) => esc(g.name)).join(", ")}: son 30 günde veri gelmedi.` : ""}</p>
       <table class="ozet-table"><thead><tr><th>Oyun</th><th class="n">Yeni</th><th class="n">Aktif</th><th class="n">Oyun sayısı</th></tr></thead><tbody>${byGame}</tbody></table></section>
+    <section class="card"><h2>AdMob kazancı</h2><div id="admob"><div class="empty">Yükleniyor…</div></div></section>
     <section class="card"><h2>Günlük yeni oyuncu</h2><p class="hint">Sunucumuzun ilk kez gördüğü oyuncular: iPhone ve Android birlikte, güncelleme yapan eski oyuncular dahil.</p>
       <table class="ozet-table"><thead><tr><th>Gün</th>${games.map((g) => `<th class="n">${esc(g.name.replace("Tap & Lift", "Tap").replace("Hoppy Twins", "Hoppy"))}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${week}</tbody></table></section>
     <section class="card"><h2>iPhone indirmeleri</h2><p class="hint">App Store'dan ilk kez indirenler. Apple günü ABD saatine göre sayar, veri ertesi gün gelir. "—" henüz gelmedi demek.</p>
       <div id="store"><div class="empty">Yükleniyor…</div></div></section>
   </div>`;
   loadStore();
+  loadAdmob();
   for (const b of $("ozet").querySelectorAll("[data-open]")) b.onclick = () => { openGame(b.dataset.open); scrollTo(0, 0); };
 }
 
@@ -368,6 +372,61 @@ async function loadStore() {
     box.innerHTML = (r.storeError ? `<p class="hint" role="status">${esc(STORE_ERRORS[r.storeError] || "Apple verisi şu an alınamadı (" + r.storeError + ").")}</p>` : "") +
       (known.length || !r.storeError ? `<table class="ozet-table"><thead><tr><th>Gün</th>${cols.map(([, n]) => `<th class="n">${esc(n)}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${rows}${foot}</tbody></table>` : "");
   } catch (e) { if (box.isConnected) box.innerHTML = '<div class="empty">İndirme verisi alınamadı. Yenile düğmesiyle tekrar dene.</div>'; }
+}
+
+// ---------------------------------------------------------------- özet: AdMob kazancı
+const ADMOB_BACK = { tamam: "AdMob bağlandı.", iptal: "Google'da izin verilmedi, bağlantı kurulmadı.", izin: "Rapor okuma izni işaretlenmemiş. Tekrar bağlanıp izin kutusunu işaretle.",
+  suresi: "Bağlantının süresi doldu. Tekrar dene.", istemci: "Google, Client ID ya da Client secret değerini kabul etmedi.", ayar: "Google kayıtları Cloudflare'de eksik.", hata: "Google bağlantısı kurulamadı. Tekrar dene." };
+const ADMOB_ERRORS = { reconnect: "Google bağlantısı sona ermiş. Tekrar bağla.", no_account: "Seçtiğin Google hesabında AdMob hesabı yok. Doğru hesapla tekrar bağla.",
+  api_disabled: "Google projesinde AdMob API açık değil. Google Cloud'da AdMob API için Enable de, birkaç dakika sonra Yenile." };
+let admobNote = ADMOB_BACK[new URLSearchParams(location.search).get("admob")] || "";
+if (location.search.includes("admob=")) history.replaceState(null, "", location.pathname);
+
+async function connectAdmob(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/v1/admin/google/start");
+    if (!r.url) throw new Error("ayar");
+    location.href = r.url;
+  } catch (e) { btn.disabled = false; $("admobMsg").textContent = "Bağlantı başlatılamadı. Tekrar dene."; }
+}
+
+async function loadAdmob() {
+  const box = $("admob"), tile = $("admobTile");
+  const setTile = (value, extra) => { tile.innerHTML = `<div class="label">AdMob kazancı</div><div class="value">${value}</div>${extra}`; };
+  const button = (label) => `<button class="btn primary" id="admobBtn" type="button">${label}</button>`;
+  const show = (msg, btn) => {
+    box.innerHTML = `<p class="hint" id="admobMsg" role="status">${esc(msg)}</p>${btn || ""}`;
+    if (btn) $("admobBtn").onclick = (e) => connectAdmob(e.currentTarget);
+  };
+  try {
+    const r = await api("/v1/admin/admob?days=9");
+    if (!box.isConnected) return;
+    const note = admobNote; admobNote = "";
+    if (!r.connected) {
+      setTile("—", '<div class="note">bağlı değil</div>');
+      if (!r.configured) return show("Google kayıtları Cloudflare'de tanımlı değil.");
+      return show(note || ADMOB_ERRORS[r.admobError] || "Kazancı burada görmek için AdMob hesabını bir kez bağla. Yalnızca rapor okuma izni istenir.", button("AdMob'u bağla"));
+    }
+    if (r.admobError) {
+      setTile("—", '<div class="note">veri alınamadı</div>');
+      return show(ADMOB_ERRORS[r.admobError] || `AdMob verisi şu an alınamadı (${r.admobError}).`, r.admobError === "no_account" ? button("Tekrar bağla") : "");
+    }
+    const money = (v) => v.toLocaleString("tr-TR", { style: "currency", currency: r.currency || "TRY" });
+    const num = (v) => (v || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const cols = GAMES.map(([id, name]) => [id, name.replace("Tap & Lift", "Tap").replace("Hoppy Twins", "Hoppy")]);
+    if (r.days.some((d) => d.earn.other)) cols.push(["other", "Diğer"]);
+    const [, last, prev] = r.days, past = r.days.slice(1);
+    const d = Math.round((last.total - prev.total) * 100) / 100;
+    setTile(money(last.total), (d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${money(Math.abs(d))}</span>` : `<span class="d same">${last.total ? "aynı" : "&nbsp;"}</span>`) +
+      `<div class="note">Ort. ${money(past.slice(1).reduce((a, x) => a + x.total, 0) / Math.max(1, past.length - 1))}</div>`);
+    const row = (label, x, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td>${cols.map(([id]) => `<td class="n">${num(x.earn[id])}</td>`).join("")}<td class="n"><b>${num(x.total)}</b></td></tr>`;
+    const sum = { earn: Object.fromEntries(cols.map(([id]) => [id, past.reduce((a, x) => a + (x.earn[id] || 0), 0)])), total: past.reduce((a, x) => a + x.total, 0) };
+    const views = past.reduce((a, x) => a + x.impressions, 0);
+    box.innerHTML = `${note ? `<p class="hint" role="status"><b>${esc(note)}</b></p>` : ""}<p class="hint">Tahmini kazanç (${esc(r.currency || "TRY")}), iPhone ve Android birlikte. ${past.length} günde ${fmt(views)} reklam gösterildi. Son günler sonradan biraz değişebilir.</p>
+      <table class="ozet-table"><thead><tr><th>Gün</th>${cols.map(([, n]) => `<th class="n">${esc(n)}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${
+      r.days.map((x, i) => row(i ? dayName(x.day, { day: "numeric", month: "short" }) : "Bugün", x, i ? "" : "today")).join("")}${row(`${past.length} gün`, sum, "sum")}</tbody></table>`;
+  } catch (e) { if (box.isConnected) { setTile("—", '<div class="note">veri alınamadı</div>'); show("AdMob verisi alınamadı. Yenile düğmesiyle tekrar dene."); } }
 }
 
 // ---------------------------------------------------------------- summary
