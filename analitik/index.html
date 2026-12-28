@@ -342,10 +342,32 @@ async function loadOverview() {
   <div class="grid two">
     <section class="card"><h2>Oyunlara göre dün</h2><p class="hint">Altındaki fark bir önceki güne göre. Ayrıntı için oyunun adına dokun.${silent.length ? ` ${silent.map((g) => esc(g.name)).join(", ")}: son 30 günde veri gelmedi.` : ""}</p>
       <table class="ozet-table"><thead><tr><th>Oyun</th><th class="n">Yeni</th><th class="n">Aktif</th><th class="n">Oyun sayısı</th></tr></thead><tbody>${byGame}</tbody></table></section>
-    <section class="card"><h2>Günlük yeni oyuncu</h2><p class="hint">Oyunu o gün ilk kez açanlar. Bugünün sayısı gün bitene kadar artar.</p>
+    <section class="card"><h2>Günlük yeni oyuncu</h2><p class="hint">Sunucumuzun ilk kez gördüğü oyuncular: iPhone ve Android birlikte, güncelleme yapan eski oyuncular dahil.</p>
       <table class="ozet-table"><thead><tr><th>Gün</th>${games.map((g) => `<th class="n">${esc(g.name.replace("Tap & Lift", "Tap").replace("Hoppy Twins", "Hoppy"))}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${week}</tbody></table></section>
+    <section class="card"><h2>iPhone indirmeleri</h2><p class="hint">App Store'dan ilk kez indirenler. Apple günü ABD saatine göre sayar, veri ertesi gün gelir. "—" henüz gelmedi demek.</p>
+      <div id="store"><div class="empty">Yükleniyor…</div></div></section>
   </div>`;
+  loadStore();
   for (const b of $("ozet").querySelectorAll("[data-open]")) b.onclick = () => { openGame(b.dataset.open); scrollTo(0, 0); };
+}
+
+// ---------------------------------------------------------------- özet: App Store indirmeleri (sunucu Apple'dan alır ve saklar)
+const STORE_ERRORS = { not_configured: "App Store anahtarı Cloudflare'de tanımlı değil.", bad_key: "App Store anahtarı okunamadı (ASC_KEY).",
+  apple_401: "Apple anahtarı kabul etmedi (Key ID, Issuer ID ya da anahtar yanlış).", apple_403: "Apple bu anahtara satış raporu izni vermiyor." };
+async function loadStore() {
+  const box = $("store");
+  try {
+    const r = await api("/v1/admin/store?days=8");
+    if (!box.isConnected) return;
+    const cols = GAMES.map(([id, name]) => [id, name.replace("Tap & Lift", "Tap").replace("Hoppy Twins", "Hoppy")]);
+    const total = (g) => cols.reduce((a, [id]) => a + (g[id] || 0), 0);
+    const known = r.days.filter((d) => d.games);
+    const rows = r.days.map((d) => `<tr><td>${dayName(d.day, { day: "numeric", month: "short" })}</td>${
+      cols.map(([id]) => `<td class="n">${d.games ? fmt(d.games[id]) : "—"}</td>`).join("")}<td class="n"><b>${d.games ? fmt(total(d.games)) : "—"}</b></td></tr>`).join("");
+    const foot = known.length ? `<tr class="sum"><td>${known.length} gün</td>${cols.map(([id]) => `<td class="n">${fmt(known.reduce((a, d) => a + (d.games[id] || 0), 0))}</td>`).join("")}<td class="n">${fmt(known.reduce((a, d) => a + total(d.games), 0))}</td></tr>` : "";
+    box.innerHTML = (r.storeError ? `<p class="hint" role="status">${esc(STORE_ERRORS[r.storeError] || "Apple verisi şu an alınamadı (" + r.storeError + ").")}</p>` : "") +
+      (known.length || !r.storeError ? `<table class="ozet-table"><thead><tr><th>Gün</th>${cols.map(([, n]) => `<th class="n">${esc(n)}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${rows}${foot}</tbody></table>` : "");
+  } catch (e) { if (box.isConnected) box.innerHTML = '<div class="empty">İndirme verisi alınamadı. Yenile düğmesiyle tekrar dene.</div>'; }
 }
 
 // ---------------------------------------------------------------- summary
