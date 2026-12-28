@@ -102,6 +102,7 @@
         <button data-game="taplift" aria-pressed="true">Tap &amp; Lift</button>
         <button data-game="hoppytwins" aria-pressed="false">Hoppy Twins</button>
         <button data-game="terazi" aria-pressed="false">Terazi</button>
+        <button data-game="zigsum" aria-pressed="false">Zigsum</button>
       </div>
       <div class="seg" id="daysSeg" role="group" aria-label="Dönem">
         <button data-days="7" aria-pressed="false">7 gün</button>
@@ -184,7 +185,7 @@ const state = { game: localStorage.getItem("mf.admin.game") || "taplift", days: 
 const SCREENS = { menu: "Menü", game: "Oyun", results: "Sonuç", modes: "Modlar", collection: "Koleksiyon", missions: "Görevler",
   settings: "Ayarlar", ranking: "Sıralama", challenge: "Meydan okuma", shop: "Mağaza", tutorial: "Eğitim", pause: "Duraklatma",
   wheel: "Şans çarkı", daily: "Günlük", calendar: "Takvim", games: "Diğer oyunlar", map: "Atölyeler", weekly: "Haftalık yarış", weekly_result: "Haftalık sonuç",
-  restore: "Atölye onarımı", winter: "Kış Şenliği", "-": "—" };
+  restore: "Atölye onarımı", winter: "Kış Şenliği", levels: "Bölümler", stats: "İstatistik", past: "Geçmiş bulmacalar", "-": "—" };
 const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı", screen: "Ekran", run_start: "Oyuna başladı",
   run_end: "Oyun bitti", revive: "Devam (reklam)", ad: "Ödüllü reklam", purchase: "Satın alma", unlock: "Kilit açtı",
   reward: "Ödül aldı", share: "Paylaştı", tutorial: "Eğitim", level_up: "Seviye atladı", setting: "Ayar değişti",
@@ -194,12 +195,17 @@ const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı",
   calendar_claim: "Giriş ödülü aldı", login_reward: "Giriş ödülü aldı", weekly_prize: "Haftalık ödül aldı", ranking_view: "Sıralamaya baktı",
   interstitial_shown: "Geçiş reklamı", rewarded_offer: "Ödüllü reklam teklifi", rewarded_watched: "Ödüllü reklam izledi",
   purchase_success: "Satın aldı", purchase_failed: "Satın alma olmadı", share_tapped: "Paylaştı", more_games_click: "Diğer oyunlar",
-  name_set: "Ad seçti", rating_prompt: "Değerlendirme istendi", streak_saved: "Seriyi kurtardı", language: "Dil değiştirdi", "-": "—" };
+  name_set: "Ad seçti", rating_prompt: "Değerlendirme istendi", streak_saved: "Seriyi kurtardı", language: "Dil değiştirdi", 
+  hint_requested: "İpucu istedi", hint_daily_free: "Günlük ücretsiz ipucu", hint_saved_used: "Biriken ipucunu kullandı", mission_claimed: "Görev ödülü aldı",
+  gift_claimed: "Günlük hediye aldı", missions_open: "Görevlere baktı", more_games_open: "Diğer oyunlara baktı", tutorial_complete: "Eğitimi bitirdi",
+  theme_changed: "Tema değiştirdi", stats_open: "İstatistiklere baktı", skip_requested: "Atlama istedi", remove_ads_granted: "Reklamsız oldu",
+  ad_free_30_granted: "30 gün reklamsız", redeem_code_open: "Kod ekranını açtı", challenge_open: "Meydan okuma linki açtı", achievements_open: "Başarımlara baktı",
+  leaderboard_open: "Game Center tablosuna baktı", "-": "—" };
 const REASONS = { forfeit: "rakip çıktı", crash: "çarptı", time: "süre doldu", quit: "yarıda bıraktı", duel: "düello", zen: "zen bitti", win: "kazandı", fail: "kaybetti",
-  overflow: "kefe doldu", overweight: "hedefi aştı", tipped: "terazi devrildi", mission: "görev tamamlanmadı" };
+  overflow: "kefe doldu", overweight: "hedefi aştı", tipped: "terazi devrildi", mission: "görev tamamlanmadı", solved: "çözdü", skip: "atladı" };
 const MODES = { endless: "Sonsuz", daily: "Günlük", challenge: "Meydan okuma", tutorial: "Eğitim", classic: "Klasik", oneHand: "Tek El",
   quick: "Hızlı Tur", weekly: "Haftalık", zen: "Zen", mirror: "Ayna", coop: "Ortak", duel: "Düello", ghost: "Hayalet",
-  campaign: "Bölümler", master: "Usta" };
+  campaign: "Bölümler", master: "Usta", level: "Bölüm" };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -383,7 +389,7 @@ async function loadPlayers(reset) {
 
 function describe(e) {
   const p = e.props || {};
-  const level = state.game === "terazi" && p.level ? ` ${p.level}` : "";
+  const level = (state.game === "terazi" || state.game === "zigsum") && p.level ? ` ${p.level}` : "";
   const mode = p.mode ? (MODES[p.mode] || p.mode) + level : "";
   switch (e.name) {
     case "session_start": return p.first ? "<b>Oyunu ilk kez açtı</b>" : "Oyunu açtı";
