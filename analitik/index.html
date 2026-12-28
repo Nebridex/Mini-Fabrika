@@ -76,6 +76,27 @@
   .muted { color:var(--muted); }
   .empty { color:var(--muted); font-size:14px; padding:10px 0; }
   @media (max-width:520px) { .kpis { grid-template-columns:1fr 1fr; } .kpi .value { font-size:22px; } .bar { grid-template-columns:110px 1fr 64px; } }
+  /* Özet */
+  [hidden] { display:none !important; }
+  .controls { min-width:0; max-width:100%; }
+  .day-card { margin-bottom:14px; }
+  .day-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .day-head h2 { margin:0; }
+  .lead { font-size:18px; font-weight:800; line-height:1.35; margin:8px 0 14px; text-wrap:pretty; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { background:var(--soft); border-radius:14px; padding:12px; min-width:0; }
+  .tile .label { color:var(--muted); font-size:13px; font-weight:600; }
+  .tile .value { font-size:28px; font-weight:800; margin:2px 0; font-variant-numeric:tabular-nums; }
+  .tile .note { color:var(--muted); font-size:12px; margin-top:3px; }
+  .d { font-size:13px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .d.up { color:var(--good); } .d.down { color:var(--bad); } .d.same { color:var(--muted); }
+  .pill.up { background:#E3F4E9; color:var(--good); } .pill.down { background:#FBE9E9; color:var(--bad); }
+  .ozet-table td, .ozet-table th { padding:9px 6px; } .ozet-table td:first-child, .ozet-table th:first-child { padding-left:0; } .ozet-table td:last-child, .ozet-table th:last-child { padding-right:0; }
+  .ozet-table .d { display:block; font-size:12px; } .ozet-table tr.sum td { font-weight:800; }
+  .ozet-table tr.today td { color:var(--muted); }
+  .link { border:0; background:none; padding:0; font:inherit; font-weight:700; color:var(--text); cursor:pointer; text-align:left; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:4px; }
+  .link:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (max-width:520px) { .seg { max-width:100%; overflow-x:auto; } .seg button { white-space:nowrap; padding:9px 8px; font-size:13px; } .tile { padding:10px; } .tile .value { font-size:24px; } .tile .label { font-size:12px; } .ozet-table { font-size:13px; } }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
 </style>
 </head>
@@ -99,7 +120,8 @@
     </div>
     <div class="controls">
       <div class="seg" id="gameSeg" role="group" aria-label="Oyun">
-        <button data-game="taplift" aria-pressed="true">Tap &amp; Lift</button>
+        <button data-game="ozet" aria-pressed="true">Özet</button>
+        <button data-game="taplift" aria-pressed="false">Tap &amp; Lift</button>
         <button data-game="hoppytwins" aria-pressed="false">Hoppy Twins</button>
         <button data-game="terazi" aria-pressed="false">Terazi</button>
         <button data-game="zigsum" aria-pressed="false">Zigsum</button>
@@ -114,6 +136,9 @@
     </div>
   </div>
 
+  <div id="ozet"></div>
+
+  <div id="detay" hidden>
   <div class="grid kpis" id="kpis"></div>
 
   <div class="grid three">
@@ -169,6 +194,7 @@
     <div class="scroll" id="players"></div>
     <div style="margin-top:10px"><button class="btn" id="more" hidden>Daha fazla</button></div>
   </section>
+  </div>
 </main>
 
 <dialog id="dlg">
@@ -180,7 +206,8 @@
 <script>
 const API = "https://minifabrika-games.oz-cht-t.workers.dev";
 const KEY = "mf.admin.token";
-const state = { game: localStorage.getItem("mf.admin.game") || "taplift", days: 30, sort: "last_seen", offset: 0, players: [] };
+const GAMES = [["taplift", "Tap & Lift"], ["hoppytwins", "Hoppy Twins"], ["terazi", "Terazi"], ["zigsum", "Zigsum"]];
+const state = { game: "ozet", days: 30, sort: "last_seen", offset: 0, players: [] };
 
 const SCREENS = { menu: "Menü", game: "Oyun", results: "Sonuç", modes: "Modlar", collection: "Koleksiyon", missions: "Görevler",
   settings: "Ayarlar", ranking: "Sıralama", challenge: "Meydan okuma", shop: "Mağaza", tutorial: "Eğitim", pause: "Duraklatma",
@@ -240,7 +267,8 @@ $("logout").onclick = () => { localStorage.removeItem(KEY); showLogin(""); };
 
 // ---------------------------------------------------------------- controls
 function press(seg, attr, value) { for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset[attr] === String(value)); }
-$("gameSeg").onclick = (e) => { const g = e.target.dataset?.game; if (!g) return; state.game = g; localStorage.setItem("mf.admin.game", g); press($("gameSeg"), "game", g); load(); };
+$("gameSeg").onclick = (e) => { const g = e.target.dataset?.game; if (!g) return; openGame(g); };
+function openGame(g) { state.game = g; press($("gameSeg"), "game", g); load().catch((e) => { $("updated").textContent = "Veri alınamadı: " + e.message; }); }
 $("daysSeg").onclick = (e) => { const d = e.target.dataset?.days; if (!d) return; state.days = +d; press($("daysSeg"), "days", d); loadSummary(); };
 $("refresh").onclick = () => load();
 $("sort").onchange = () => { state.sort = $("sort").value; loadPlayers(true); };
@@ -255,7 +283,70 @@ async function start() {
   catch (e) { showLogin(e.status === 503 ? "Sunucuda yönetici anahtarı tanımlı değil." : e.message === "auth" ? "Anahtar yanlış." : "Bağlanılamadı: " + e.message); }
 }
 
-async function load() { await Promise.all([loadSummary(), loadPlayers(true)]); }
+async function load() {
+  const overview = state.game === "ozet";
+  $("ozet").hidden = !overview; $("detay").hidden = overview; $("daysSeg").hidden = overview;
+  if (overview) return loadOverview();
+  await Promise.all([loadSummary(), loadPlayers(true)]);
+}
+
+// ---------------------------------------------------------------- özet: dün nasıl geçti?
+const METRICS = [["new", "Yeni oyuncu"], ["active", "Aktif oyuncu"], ["runs", "Oyun sayısı"]];
+const dayKey = (back) => new Date(Date.now() - back * 864e5).toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
+const dayName = (key, opt) => new Date(key + "T12:00:00Z").toLocaleDateString("tr-TR", { timeZone: "UTC", ...opt });
+
+/** Fark: küçük sayılarda yüzde yanıltır, o yüzden yüzde ancak önceki gün en az 10 ise yazılır. */
+function delta(now, before) {
+  const d = now - before;
+  if (!d) return now ? '<span class="d same">aynı</span>' : '<span class="d same">&nbsp;</span>';
+  const p = before >= 10 ? ` (%${Math.round(Math.abs(d) / before * 100)})` : "";
+  return `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${fmt(Math.abs(d))}${p}</span>`;
+}
+
+async function loadOverview() {
+  const results = await Promise.allSettled(GAMES.map(([id]) => api(`/v1/admin/summary?game=${id}&days=30`)));
+  if (state.game !== "ozet") return;
+  const denied = results.find((r) => r.status === "rejected" && r.reason.message === "auth");
+  if (denied) throw denied.reason;
+  if (results.every((r) => r.status === "rejected")) throw results[0].reason;
+  const games = GAMES.map(([id, name], i) => ({ id, name, ok: results[i].status === "fulfilled",
+    days: Object.fromEntries((results[i].value?.series || []).map((d) => [d.day, d])) }));
+  const lost = games.filter((g) => !g.ok);
+  // 30 gündür tek kayıt bile yoksa oyun bu sunucuya veri göndermiyordur: "0" yazmak yanıltır.
+  for (const g of games) if (g.ok && !Object.values(g.days).some((d) => d.active || d.runs || d.new)) { g.ok = false; g.silent = true; }
+  const live = games.filter((g) => g.ok), silent = games.filter((g) => g.silent);
+  const val = (g, back, k) => g.days[dayKey(back)]?.[k] || 0;
+  const sum = (back, k) => live.reduce((a, g) => a + val(g, back, k), 0);
+  const avg = (k) => [2, 3, 4, 5, 6, 7, 8].reduce((a, b) => a + sum(b, k), 0) / 7;
+  $("updated").textContent = "Güncellendi: " + when(Date.now());
+
+  const one = (v) => v < 10 ? (Math.round(v * 10) / 10).toLocaleString("tr-TR") : fmt(Math.round(v));
+  const n = sum(1, "new"), before = sum(2, "new"), week7 = avg("new");
+  const top = live.slice().sort((a, b) => val(b, 1, "new") - val(a, 1, "new"))[0];
+  const lead = (n ? `Dün ${fmt(n)} yeni oyuncu geldi` : "Dün yeni oyuncu gelmedi") + (before ? `, önceki gün ${fmt(before)} gelmişti.` : ".") +
+    (n && live.length > 1 ? ` En çok: ${esc(top.name)} (${fmt(val(top, 1, "new"))}).` : "");
+  const pill = week7 < 3 ? "" : n < week7 * 0.7 ? '<span class="pill down">▼ haftanın altında</span>' : n > week7 * 1.3 ? '<span class="pill up">▲ haftanın üstünde</span>' : '<span class="pill">haftaya yakın</span>';
+
+  const byGame = games.map((g) => `<tr><td><button class="link" data-open="${g.id}">${esc(g.name)}</button></td>${
+    METRICS.map(([k]) => `<td class="n">${g.ok ? `${fmt(val(g, 1, k))}${delta(val(g, 1, k), val(g, 2, k))}` : "—"}</td>`).join("")}</tr>`).join("");
+  const week = [0, 1, 2, 3, 4, 5, 6, 7].map((b) => `<tr${b ? "" : ' class="today"'}><td>${b ? dayName(dayKey(b), { day: "numeric", month: "short" }) : "Bugün"}</td>${
+    games.map((g) => `<td class="n">${g.ok ? fmt(val(g, b, "new")) : "—"}</td>`).join("")}<td class="n"><b>${fmt(sum(b, "new"))}</b></td></tr>`).join("");
+
+  $("ozet").innerHTML = `${lost.length ? `<p class="hint" role="status">${lost.map((g) => esc(g.name)).join(", ")} verisi alınamadı, toplamlara katılmadı.</p>` : ""}${live.length ? "" : '<p class="hint" role="status">Son 30 günde hiçbir oyundan veri gelmedi.</p>'}
+  <section class="card day-card">
+    <div class="day-head"><h2>Dün · ${dayName(dayKey(1), { day: "numeric", month: "long", weekday: "long" })}</h2>${pill}</div>
+    <p class="lead">${lead}</p>
+    <div class="tiles">${METRICS.map(([k, l]) => `<div class="tile"><div class="label">${l}</div><div class="value">${fmt(sum(1, k))}</div>${delta(sum(1, k), sum(2, k))}<div class="note">Ort. ${one(avg(k))}</div></div>`).join("")}</div>
+    <p class="hint" style="margin:12px 0 0">Oklar önceki güne göre. Ort.: ondan önceki 7 günün ortalaması.<br>Bugün şu ana kadar: <b>${fmt(sum(0, "new"))}</b> yeni, <b>${fmt(sum(0, "active"))}</b> aktif oyuncu, <b>${fmt(sum(0, "runs"))}</b> oyun.</p>
+  </section>
+  <div class="grid two">
+    <section class="card"><h2>Oyunlara göre dün</h2><p class="hint">Altındaki fark bir önceki güne göre. Ayrıntı için oyunun adına dokun.${silent.length ? ` ${silent.map((g) => esc(g.name)).join(", ")}: son 30 günde veri gelmedi.` : ""}</p>
+      <table class="ozet-table"><thead><tr><th>Oyun</th><th class="n">Yeni</th><th class="n">Aktif</th><th class="n">Oyun sayısı</th></tr></thead><tbody>${byGame}</tbody></table></section>
+    <section class="card"><h2>Günlük yeni oyuncu</h2><p class="hint">Oyunu o gün ilk kez açanlar. Bugünün sayısı gün bitene kadar artar.</p>
+      <table class="ozet-table"><thead><tr><th>Gün</th>${games.map((g) => `<th class="n">${esc(g.name.replace("Tap & Lift", "Tap").replace("Hoppy Twins", "Hoppy"))}</th>`).join("")}<th class="n">Toplam</th></tr></thead><tbody>${week}</tbody></table></section>
+  </div>`;
+  for (const b of $("ozet").querySelectorAll("[data-open]")) b.onclick = () => { openGame(b.dataset.open); scrollTo(0, 0); };
+}
 
 // ---------------------------------------------------------------- summary
 async function loadSummary() {
@@ -434,9 +525,9 @@ async function openPlayer(p) {
   html += `<h2>Zaman çizelgesi</h2><p class="hint">En yeniden eskiye, oturumlara ayrılmış (en fazla son 1000 olay).</p>`;
   let lastKey = null;
   for (const e of r.events) {
-    const dayKey = new Date(e.ts).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
-    const key = dayKey + "|" + (e.session || "");
-    if (key !== lastKey) { html += `<div class="session">${dayKey}</div>`; lastKey = key; }
+    const dayLabel = new Date(e.ts).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
+    const key = dayLabel + "|" + (e.session || "");
+    if (key !== lastKey) { html += `<div class="session">${dayLabel}</div>`; lastKey = key; }
     const t = new Date(e.ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
     html += `<div class="ev ${e.name.startsWith("run") ? "run" : ""}"><time>${t}</time><div>${describe(e)}</div></div>`;
   }
