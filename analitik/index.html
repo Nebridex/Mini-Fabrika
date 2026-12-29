@@ -219,7 +219,7 @@ const SCREENS = { menu: "Menü", game: "Oyun", results: "Sonuç", modes: "Modlar
   settings: "Ayarlar", ranking: "Sıralama", challenge: "Meydan okuma", shop: "Mağaza", tutorial: "Eğitim", pause: "Duraklatma",
   wheel: "Şans çarkı", daily: "Günlük", calendar: "Takvim", games: "Diğer oyunlar", map: "Atölyeler", weekly: "Haftalık yarış", weekly_result: "Haftalık sonuç",
   restore: "Atölye onarımı", winter: "Kış Şenliği", levels: "Bölümler", stats: "İstatistik", past: "Geçmiş bulmacalar",
-  fourth: "Dördüncü koltuk", replay: "Tekrar izleme", room: "Canlı oda", "-": "—" };
+  fourth: "Dördüncü koltuk", replay: "Tekrar izleme", room: "Canlı oda", courses: "Özel parkurlar", login: "Giriş ödülü", "-": "—" };
 const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı", screen: "Ekran", run_start: "Oyuna başladı",
   run_end: "Oyun bitti", revive: "Devam (reklam)", ad: "Ödüllü reklam", purchase: "Satın alma", unlock: "Kilit açtı",
   reward: "Ödül aldı", share: "Paylaştı", tutorial: "Eğitim", level_up: "Seviye atladı", setting: "Ayar değişti",
@@ -235,13 +235,16 @@ const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı",
   theme_changed: "Tema değiştirdi", stats_open: "İstatistiklere baktı", skip_requested: "Atlama istedi", remove_ads_granted: "Reklamsız oldu",
   ad_free_30_granted: "30 gün reklamsız", redeem_code_open: "Kod ekranını açtı", challenge_open: "Meydan okuma linki açtı", achievements_open: "Başarımlara baktı",
   leaderboard_open: "Game Center tablosuna baktı", match_left: "Maçtan çıktı", rematch: "Yeni maça geçti", error: "Hata oluştu",
-  review: "Hamlesini inceledi", replay: "Tekrar izledi", invite_open: "Davet açtı", share_result: "Paylaşım sonucu", queue: "Rakip aradı", net_recover: "Bağlantısı koptu", save_recover: "Kaydı kurtarıldı", perf: "Performans örneği", "-": "—" };
+  rival: "Rakip", review: "Hamlesini inceledi", replay: "Tekrar izledi", invite_open: "Davet açtı", share_result: "Paylaşım sonucu", queue: "Rakip aradı", net_recover: "Bağlantısı koptu", save_recover: "Kaydı kurtarıldı", perf: "Performans örneği", "-": "—" };
 const REASONS = { forfeit: "rakip çıktı", crash: "çarptı", time: "süre doldu", quit: "yarıda bıraktı", duel: "düello", zen: "zen bitti", win: "kazandı", fail: "kaybetti",
   overflow: "kefe doldu", overweight: "hedefi aştı", tipped: "terazi devrildi", mission: "görev tamamlanmadı", solved: "çözdü", skip: "atladı", draw: "berabere", restart: "yeniden başlattı" };
 const MODES = { endless: "Sonsuz", daily: "Günlük", challenge: "Meydan okuma", tutorial: "Eğitim", classic: "Klasik", oneHand: "Tek El",
   quick: "Hızlı Tur", weekly: "Haftalık", zen: "Zen", mirror: "Ayna", coop: "Ortak", duel: "Düello", ghost: "Hayalet",
   campaign: "Bölümler", master: "Usta", level: "Bölüm", table: "Dörtlü masa", pairs: "Eşli", practice: "Antrenman", fourth: "Dördüncü koltuk",
-  live_table: "Canlı dörtlü masa", live_duel: "Canlı düello", live_pairs: "Canlı eşli" };
+  live_table: "Canlı dörtlü masa", live_duel: "Canlı düello", live_pairs: "Canlı eşli",
+  course_beat: "Neon Ritim", course_gates: "Kale Kapıları", course_lava: "Lav Fırtınası" };
+const MEDALS = { 1: "🥉 bronz", 2: "🥈 gümüş", 3: "🥇 altın" };
+const REWARDS = { mission: "görev", wheel: "şans çarkı", wheel_bonus: "şans çarkı (ek)", login: "giriş", weekly: "haftalık yarış", medal: "madalya" };
 const PF_WORDS = { chef: "şef", card: "sonuç kartı", match: "maç", levels: "bölümle", days: "gün serisiyle", start: "baştan açık", puzzle: "bulmaca", daily: "günün masası", endless: "sonsuz", stars: "yıldızla", credits: "krediyle", emir: "Emir", derya: "Derya", ren: "Ren", amara: "Amara", kemal: "Kemal", leela: "Leela", luca: "Luca", vera: "Vera" };
 const BOTS = { easy: "kolay bot", normal: "normal bot", master: "usta bot" };
 
@@ -631,18 +634,19 @@ function describe(e) {
     case "session_end": return `Oyundan çıktı${p.dur ? ` · ${Math.round(p.dur / 60)} dk kaldı` : ""}`;
     case "screen": return `Ekran: ${esc(SCREENS[p.s] || p.s)}`;
     case "run_start": return `Oyuna başladı · ${esc(mode)}${p.n ? ` · ${p.n}. oyunu` : ""}`;
-    case "run_end": return `<b>Oyun bitti</b> · ${esc(mode)} · skor <b>${fmt(p.score)}</b>${p.dur ? ` · ${Math.round(p.dur)} sn` : ""}${p.reason ? ` · ${esc(REASONS[p.reason] || p.reason)}` : ""}${p.best ? " · <b>rekor!</b>" : ""}`;
+    case "run_end": return `<b>Oyun bitti</b> · ${esc(mode)} · skor <b>${fmt(p.score)}</b>${p.dur ? ` · ${Math.round(p.dur)} sn` : ""}${p.reason ? ` · ${esc(REASONS[p.reason] || p.reason)}` : ""}${p.laps ? ` · ${esc(p.laps)} tur` : ""}${MEDALS[p.medal] ? ` · ${MEDALS[p.medal]}` : ""}${p.best ? " · <b>rekor!</b>" : ""}`;
     case "revive": return `Devam etme: ${esc({ offered: "teklif edildi", watched: "reklam izledi", free: "reklamsız devam etti", declined: "istemedi", failed: "reklam yok" }[p.r] || p.r)}`;
     case "ad": return `Ödüllü reklam (${esc(p.place)}): ${p.ok ? "izledi" : "izlemedi"}`;
     case "purchase": return `Satın alma ${esc(p.item)}: ${esc({ success: "başarılı", cancelled: "vazgeçti", failed: "başarısız", pending: "onay bekliyor", unavailable: "mağaza yok", started: "başlattı" }[p.r] || p.r)}`;
     case "unlock": return `Kilit açtı: ${w(p.kind)} ${w(p.id)}${p.via ? ` (${w(p.via)})` : ""}`;
-    case "reward": return `Ödül: ${w(p.kind)}${p.stars ? ` +${p.stars}` : ""}`;
+    case "reward": return `Ödül: ${esc(state.game === "taplift" && REWARDS[p.kind] || w(p.kind))}${p.kind === "medal" ? ` ${MEDALS[p.n] || ""} · ${esc(MODES["course_" + p.id] || p.id)}` : ""}${p.stars ? ` +${p.stars}` : ""}`;
     case "share": return `Paylaştı: ${w(p.kind)}`;
     case "tutorial": return `Eğitim: ${esc(p.step)}`;
     case "level_up": return `Seviye ${esc(p.level)} oldu`;
     case "setting": return `Ayar: ${esc(p.key)} ${p.on === false ? "kapalı" : p.on === true ? "açık" : esc(p.value ?? "")}`;
     case "notif": return `Bildirim izni: ${p.granted ? "verdi" : "vermedi"}`;
-    case "challenge": return `Meydan okuma: ${esc(p.r)}`;
+    case "challenge": return `Meydan okuma: ${esc(p.r === "link" ? "linki açtı" : p.r)}${p.mode && p.mode !== "challenge" ? ` · ${esc(mode)}` : ""}${p.score ? ` · hedef ${fmt(p.score)}` : ""}`;
+    case "rival": return `Rakip: ${esc({ rematch: "rövanşa girdi", later: "sonra dedi" }[p.r] || p.r)}${mode ? ` · ${esc(mode)}` : ""}`;
     case "select": return `Seçti: ${w(p.kind)} ${w(p.id)}`;
     case "purchase_success": case "purchase_failed": return `${EVENTS[e.name]}: ${esc(p.product)}`;
     case "rewarded_offer": case "rewarded_watched": return `${EVENTS[e.name]} (${esc(p.placement)})`;
