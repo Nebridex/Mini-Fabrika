@@ -8,19 +8,24 @@
 <meta property="og:title" content="Tap &amp; Lift — can you beat my score?">
 <meta property="og:description" content="Two runners, one finger. Same course, who goes further?">
 <style>
-  :root { --bg:#FBF6EF; --text:#26222F; --muted:#736C7E; --coral:#FF6B4A; --teal:#17A894; --purple:#6A4CF5; --card:#fff; }
+  :root { --bg:#FBF6EF; --text:#26222F; --muted:#6B6476; --coral:#FF6B4A; --teal:#17A894; --purple:#6A4CF5; --card:#fff; }
   * { box-sizing: border-box; }
   body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg);
          font-family: ui-rounded, -apple-system, "SF Pro Rounded", system-ui, sans-serif; color:var(--text); padding:24px; }
   .card { background:var(--card); border-radius:24px; padding:32px 28px; max-width:380px; width:100%; text-align:center;
           box-shadow:0 8px 30px rgba(0,0,0,.06); }
   .logo { width:96px; height:96px; margin:0 auto 18px; display:block; }
-  h1 { font-size:26px; margin:0 0 8px; }
+  .course { display:inline-block; margin:0 0 14px; padding:8px 16px; border-radius:99px; color:#fff; font-weight:700; font-size:16px; }
+  .course.beat { background:#5B2BB5; } .course.gates { background:#3F5F8A; } .course.lava { background:#B3361B; } .course.other { background:var(--purple); }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 8px; }
+  :lang(ja) h1 { font-size:22px; }
   p { color:var(--muted); font-size:17px; line-height:1.45; margin:0 0 24px; }
   .score { color:var(--purple); font-weight:800; font-size:56px; margin:6px 0 14px; }
   a.button { display:block; padding:16px; border-radius:16px; font-weight:700; font-size:18px; text-decoration:none; margin-top:12px; }
   a.primary { background:var(--purple); color:#fff; }
   a.secondary { border:1.5px solid #E5DED4; color:var(--text); }
+  p.note { font-size:15px; margin:18px 0 0; }
+  [hidden] { display:none !important; }
 </style>
 </head>
 <body>
@@ -36,34 +41,106 @@
     <path d="M70 50 L78 36 L86 50 Z" fill="#2D2838"/>
     <path d="M78 98 L86 84 L94 98 Z" fill="#2D2838"/>
   </svg>
+  <div class="course" id="course" hidden></div>
   <h1 id="title">Can you beat my score?</h1>
   <div class="score" id="score"></div>
   <p id="body">Two runners, one finger. Same course, who goes further?</p>
   <a class="button primary" id="open" href="#">Play this course</a>
   <a class="button secondary" id="store" href="#">Get Tap &amp; Lift on the App Store</a>
+  <p class="note" id="note" hidden></p>
 </div>
 <script>
   // Tools/configure.py writes the App Store link here (APPLE_APP_ID in yayin-ayarlari.txt).
   var APP_STORE_URL = "https://apps.apple.com/app/id6839806410";
+
+  // Two kinds of links (Duohop/Services/ChallengeLink.swift):
+  //   ?s=<seed>&p=<score>                    a normal run            → taplift://challenge?s=…&p=…
+  //   ?c=<beat|gates|lava>&s=<101…>&p=<score>  a special course (1.5)  → taplift://course?c=…&p=…
+  // Versions before 1.5 do not know the second address and only open their menu, never another course.
+  var SEEDS = { "101": "beat", "102": "gates", "103": "lava" };
+  var TEXTS = {
+    en: { title: "Can you beat my score?", play: "Play this course", store: "Get Tap & Lift on the App Store",
+          body: "Your friend scored {p} on this Tap & Lift course. Same course, who goes further?",
+          special: "Your friend scored {p} on this special course. Same obstacles, same music: who gets more points?",
+          update: "Special courses are new in Tap & Lift 1.5. If only the menu opens, update the game on the App Store.",
+          android: "This special course can be played on iPhone for now.",
+          invite: "Two runners, one finger. Press and one jumps, lift and the other one does.",
+          other: "Special course", beat: "Neon Beat", gates: "Castle Gates", lava: "Lava Rush" },
+    tr: { title: "Beni geçebilir misin?", play: "Bu parkuru oyna", store: "App Store'dan indir",
+          body: "Arkadaşın Tap & Lift'te bu parkurda {p} puan yaptı. Aynı parkur, kim daha ileri gidecek?",
+          special: "Arkadaşın bu özel parkurda {p} puan yaptı. Aynı engeller, aynı müzik: kim daha çok puan alacak?",
+          update: "Özel parkurlar Tap & Lift 1.5 ile geldi. Yalnızca menü açılırsa oyunu App Store'dan güncelle.",
+          android: "Bu özel parkur şimdilik iPhone'da oynanabiliyor.",
+          invite: "İki koşucu, tek parmak. Basınca biri zıplar, bırakınca öteki.",
+          other: "Özel parkur", beat: "Neon Ritim", gates: "Kale Kapıları", lava: "Lav Fırtınası" },
+    de: { title: "Schlägst du mich?", play: "Diese Strecke spielen", store: "Tap & Lift im App Store laden",
+          body: "Dein Freund hat auf dieser Strecke in Tap & Lift {p} Punkte geschafft. Gleiche Strecke, wer kommt weiter?",
+          special: "Dein Freund hat auf dieser Spezialstrecke {p} Punkte geschafft. Gleiche Hindernisse, gleiche Musik: Wer holt mehr Punkte?",
+          update: "Spezialstrecken gibt es seit Tap & Lift 1.5. Wenn sich nur das Menü öffnet, aktualisiere das Spiel im App Store.",
+          android: "Diese Spezialstrecke gibt es vorerst nur auf dem iPhone.",
+          invite: "Zwei Läufer, ein Finger. Drücken: Der eine springt. Loslassen: Der andere.",
+          other: "Spezialstrecke", beat: "Neon-Beat", gates: "Burgtore", lava: "Lavasturm" },
+    es: { title: "¿Puedes superarme?", play: "Jugar este recorrido", store: "Descargar Tap & Lift en el App Store",
+          body: "Tu amigo hizo {p} puntos en este recorrido de Tap & Lift. Mismo recorrido, ¿quién llega más lejos?",
+          special: "Tu amigo hizo {p} puntos en este recorrido especial. Mismos obstáculos, misma música: ¿quién suma más?",
+          update: "Los recorridos especiales llegaron con Tap & Lift 1.5. Si solo se abre el menú, actualiza el juego en el App Store.",
+          android: "Este recorrido especial solo está disponible en iPhone por ahora.",
+          invite: "Dos corredores, un dedo. Pulsas y salta uno; sueltas y salta el otro.",
+          other: "Recorrido especial", beat: "Ritmo Neón", gates: "Puertas del Castillo", lava: "Furia de Lava" },
+    pt: { title: "Você consegue me passar?", play: "Jogar este percurso", store: "Baixar o Tap & Lift na App Store",
+          body: "Seu amigo fez {p} pontos neste percurso do Tap & Lift. Mesmo percurso, quem vai mais longe?",
+          special: "Seu amigo fez {p} pontos neste percurso especial. Mesmos obstáculos, mesma música: quem faz mais pontos?",
+          update: "Os percursos especiais chegaram com o Tap & Lift 1.5. Se só o menu abrir, atualize o jogo na App Store.",
+          android: "Este percurso especial só está disponível no iPhone por enquanto.",
+          invite: "Dois corredores, um dedo. Pressione e um pula; solte e o outro pula.",
+          other: "Percurso especial", beat: "Ritmo Neon", gates: "Portões do Castelo", lava: "Fúria de Lava" },
+    ja: { title: "このスコア、超えられる？", play: "このコースをプレイ", store: "App StoreでTap & Liftを入手",
+          body: "友だちがTap & Liftのこのコースで{p}点を出しました。同じコースで勝負しよう！",
+          special: "友だちがこのスペシャルコースで{p}点を出しました。同じ障害物、同じ音楽。点が多いのはどっち？",
+          update: "スペシャルコースはTap & Lift 1.5の新機能です。メニューしか開かないときは、App Storeでゲームをアップデートしてください。",
+          android: "このスペシャルコースは、今のところiPhoneで遊べます。",
+          invite: "ふたりのランナー、指は1本。押すとひとりが、はなすともうひとりがジャンプ。",
+          other: "スペシャルコース", beat: "ネオンビート", gates: "キャッスルゲート", lava: "ラバラッシュ" }
+  };
+
   var q = new URLSearchParams(location.search);
-  var s = (q.get("s") || "").replace(/[^0-9]/g, "");
-  var p = parseInt(q.get("p") || "0", 10) || 0;
-  var tr = (navigator.language || "").toLowerCase().indexOf("tr") === 0;
-  document.getElementById("title").textContent = tr ? "Beni geçebilir misin?" : "Can you beat my score?";
-  document.getElementById("score").textContent = p > 0 ? String(p) : "";
-  document.getElementById("body").textContent = tr
-    ? "Arkadaşın Tap & Lift'te bu parkurda " + p + " puan yaptı. Aynı parkur, kim daha ileri gidecek?"
-    : "Your friend scored " + p + " on this Tap & Lift course. Same course, who goes further?";
-  var open = document.getElementById("open");
-  open.textContent = tr ? "Bu parkuru oyna" : "Play this course";
-  open.href = s && p > 0 ? "taplift://challenge?s=" + s + "&p=" + p : APP_STORE_URL;
-  var store = document.getElementById("store");
-  store.textContent = tr ? "Tap & Lift'i App Store'dan indir" : "Get Tap & Lift on the App Store";
-  store.href = APP_STORE_URL;
-  // Opens the game straight away when it is installed (iOS asks first); otherwise the page stays.
-  if (s && p > 0 && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
-    setTimeout(function () { location.href = open.href; }, 400);
+  var seed = (q.get("s") || "").replace(/[^0-9]/g, "").slice(0, 20);
+  var points = parseInt(q.get("p") || "0", 10) || 0;
+  if (points < 1 || points > 100000) points = 0;
+  var course = (q.get("c") || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 16) || SEEDS[seed] || "";
+  var known = course === "beat" || course === "gates" || course === "lava";
+  var lang = (navigator.language || "en").toLowerCase().slice(0, 2);
+  if (!TEXTS.hasOwnProperty(lang)) lang = "en";
+  var text = TEXTS[lang];
+  var phone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  var android = /Android/.test(navigator.userAgent);
+  var valid = points > 0 && !!(course || seed);
+
+  function el(id) { return document.getElementById(id); }
+  function put(id, value) { el(id).textContent = value.replace("{p}", String(points)); }
+
+  document.documentElement.lang = lang;
+  document.title = "Tap & Lift · " + text.title;
+  put("title", text.title);
+  put("score", valid ? "{p}" : "");
+  put("body", valid ? (course ? text.special : text.body) : text.invite);
+  if (valid && course) {
+    el("course").hidden = false;
+    el("course").className = "course " + (known ? course : "other");
+    put("course", known ? text[course] : text.other);
+    el("note").hidden = false;
+    put("note", android ? text.android : text.update);
   }
+  put("open", text.play);
+  put("store", text.store);
+  el("store").href = APP_STORE_URL;
+
+  var link = !valid ? "" : course ? "taplift://course?c=" + course + "&p=" + points : "taplift://challenge?s=" + seed + "&p=" + points;
+  el("open").hidden = !link || (android && !!course);
+  el("open").href = link || APP_STORE_URL;
+
+  // Opens the game straight away when it is installed (iOS asks first); otherwise the page stays.
+  if (link && phone) setTimeout(function () { location.href = link; }, 400);
 </script>
 </body>
 </html>
