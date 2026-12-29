@@ -14,6 +14,8 @@
   :root { --bg:#FBF6EF; --text:#26222F; --muted:#7A7385; --line:#ECE4D8; --card:#fff; --accent:#6A4CF5; --accent-soft:#EEE9FF;
           --gold:#F2B21B; --silver:#A9B0BC; --bronze:#D98B4F; }
   body[data-game="hoppytwins"] { --bg:#FFF6EC; --text:#4E3D57; --muted:#9886A0; --line:#F3E3D3; --accent:#FF7F66; --accent-soft:#FFE9E3; }
+  body[data-game="petitfour"] { --bg:#0E1514; --text:#F3EDE2; --muted:#9DA6A2; --line:#26302E; --card:#161F1D; --accent:#E3B873; --accent-soft:#2A2A20; }
+  body[data-game="petitfour"] .chip[aria-pressed="true"], body[data-game="petitfour"] .stores a.ios { color:#0E1514; }
   * { box-sizing:border-box; }
   html { -webkit-text-size-adjust:100%; }
   body { margin:0; background:var(--bg); color:var(--text);
@@ -55,6 +57,8 @@
   .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:13px; margin:10px 4px 0; }
   .stores { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:26px; }
   .stores a { display:block; text-align:center; padding:14px 10px; border-radius:16px; font-weight:800; text-decoration:none; font-size:15px; }
+  .seg[hidden], .stores a[hidden], .games button[hidden] { display:none; }
+  body[data-game="petitfour"] .games button { font-size:15px; padding:12px 4px; white-space:nowrap; }
   .stores a.ios { background:var(--text); color:#fff; }
   .stores a.android { background:var(--card); color:var(--text); box-shadow:0 0 0 1.5px var(--line) inset; }
   footer { text-align:center; color:var(--muted); font-size:13px; margin-top:28px; line-height:1.6; }
@@ -75,6 +79,7 @@
   <div class="games" role="group" aria-label="Oyun">
     <button type="button" data-game="taplift">Tap &amp; Lift</button>
     <button type="button" data-game="hoppytwins">Hoppy Twins</button>
+    <button type="button" data-game="petitfour" hidden>Petit Four</button>
   </div>
 
   <div class="scroller" id="boards" role="group" aria-label="Mod"></div>
@@ -127,6 +132,16 @@
         { id: "mirror", tr: "Ayna", en: "Mirror" },
         { id: "coop", tr: "2 Oyuncu: Ortak", en: "2P Co-op" }
       ]
+    },
+    // Not in the stores yet: its button shows only on /siralama/?game=petitfour. On release day add the ios and android links here.
+    petitfour: {
+      privacy: "/petitfour/privacy/",
+      boards: [
+        { id: "daily", tr: "Günün Masası", en: "Table of the Day", seeded: "day", note: ["Bugünün masası · herkese aynı masa", "Today's table · the same for everyone"] },
+        { id: "weekly", tr: "Haftalık", en: "Weekly", seeded: "week", note: ["Bu haftanın günlük masalarının toplamı", "This week's daily tables added up"] },
+        { id: "endless", tr: "Sonsuz", en: "Endless" },
+        { id: "stars", tr: "Yıldız", en: "Stars", always: true }
+      ]
     }
   };
   var PERIODS = [
@@ -151,7 +166,8 @@
            "Names are given automatically by the game. The flag shows where the score was sent from."],
     privacy: ["Gizlilik", "Privacy"],
     tlTitle: ["Tap & Lift Sıralaması", "Tap & Lift Ranking"],
-    htTitle: ["Hoppy Twins Sıralaması", "Hoppy Twins Ranking"]
+    htTitle: ["Hoppy Twins Sıralaması", "Hoppy Twins Ranking"],
+    pfTitle: ["Petit Four Sıralaması", "Petit Four Ranking"]
   };
   function t(key) { return T[key][TR ? 0 : 1]; }
 
@@ -197,32 +213,39 @@
   function renderControls() {
     document.body.setAttribute("data-game", state.game);
     var g = GAMES[state.game];
-    document.title = (state.game === "taplift" ? t("tlTitle") : t("htTitle")) + " · MiniFabrika";
-    el("h1").textContent = state.game === "taplift" ? t("tlTitle") : t("htTitle");
+    var title = t({ taplift: "tlTitle", hoppytwins: "htTitle", petitfour: "pfTitle" }[state.game]);
+    document.title = title + " · MiniFabrika";
+    el("h1").textContent = title;
     el("sub").textContent = t("sub");
     el("foot").textContent = t("foot");
     el("privacy").textContent = t("privacy");
     el("privacy").href = g.privacy;
-    el("ios").href = g.ios;
-    el("android").href = g.android;
+    var links = ["ios", "android"];
+    for (var k = 0; k < links.length; k++) { el(links[k]).hidden = !g[links[k]]; if (g[links[k]]) el(links[k]).href = g[links[k]]; }
 
     var buttons = document.querySelectorAll(".games button");
-    for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute("aria-pressed", String(buttons[i].getAttribute("data-game") === state.game));
+    for (var i = 0; i < buttons.length; i++) {
+      var id = buttons[i].getAttribute("data-game");
+      buttons[i].setAttribute("aria-pressed", String(id === state.game));
+      if (id === state.game || GAMES[id].ios || GAMES[id].android) buttons[i].hidden = false;
+    }
 
     var b = board();
     el("boards").innerHTML = g.boards.map(function (x) {
       return '<button type="button" class="chip" data-board="' + x.id + '" aria-pressed="' + (x.id === b.id) + '">' + esc(TR ? x.tr : x.en) + "</button>";
     }).join("");
-    el("periods").hidden = !!b.seeded;
+    el("periods").hidden = !!b.seeded || !!b.always;
+    var on = el("boards").querySelector('[aria-pressed="true"]');
+    if (on) el("boards").scrollLeft = on.offsetLeft - el("boards").offsetLeft - 16;
     el("periods").innerHTML = PERIODS.map(function (p) {
       return '<button type="button" data-period="' + p.id + '" aria-pressed="' + (p.id === state.period) + '">' + (TR ? p.tr : p.en) + "</button>";
     }).join("");
-    el("course").textContent = b.seeded === "day" ? t("todayCourse") : b.seeded === "week" ? t("weekCourse") : "";
+    el("course").textContent = b.note ? b.note[TR ? 0 : 1] : b.seeded === "day" ? t("todayCourse") : b.seeded === "week" ? t("weekCourse") : "";
     el("course").hidden = !b.seeded;
 
     var q = new URLSearchParams();
     q.set("game", state.game); q.set("board", b.id);
-    if (!b.seeded) q.set("period", state.period);
+    if (!b.seeded && !b.always) q.set("period", state.period);
     history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash);
   }
 
@@ -238,7 +261,7 @@
     controller = "AbortController" in window ? new AbortController() : null;
     if (showSkeleton) { skeleton(); el("mineCard").hidden = true; el("total").textContent = ""; el("updated").textContent = ""; }
     var url = API + "/v1/leaderboard?game=" + state.game + "&board=" + b.id +
-      "&period=" + (b.seeded ? "current" : state.period) + "&limit=100&lang=" + LANG + (ME ? "&player=" + encodeURIComponent(ME) : "");
+      "&period=" + (b.seeded ? "current" : b.always ? "all" : state.period) + "&limit=100&lang=" + LANG + (ME ? "&player=" + encodeURIComponent(ME) : "");
     fetch(url, controller ? { signal: controller.signal } : {})
       .then(function (r) { return r.json(); })
       .then(function (data) {
