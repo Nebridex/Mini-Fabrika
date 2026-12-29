@@ -22,7 +22,7 @@ h1{font-size:30px}h2{font-size:21px;margin-top:32px}hr{border:none;border-top:1p
 <p>Ayarlarınız, sonuçlarınız, yıldızlarınız, kredileriniz, açtığınız şefler ve son maçların tekrarları cihazınızda saklanır. Bu kayıtları <i>Ayarlar → Bu cihazdaki ilerlemeyi sil</i> satırından ya da uygulamayı silerek silebilirsiniz.</p>
 
 <h2>2. Dünya sıralaması (isteğe bağlı)</h2>
-<p>Sıralama siz katılmadan açılmaz. Katılırsanız sunucumuza (Cloudflare) şunlar gönderilir: tablo adı, puan, en kısa oyun süresi, platform, uygulama sürümü, dil ve cihazınızda rastgele üretilen bir oyuncu kimliği. Bu kimlik reklam kimliğinizle ilişkili değildir. Listede oyunun verdiği bir takma ad ve bağlantınızın ülkesine göre bir bayrak görünür. Kendi yazdığınız bir ad gösterilmez.</p>
+<p>Sıralama siz katılmadan açılmaz. Katılırsanız günün masasındaki ilk hamleniz sunucumuza (Cloudflare) gönderilir: gün, halkanızın yeri ve boyu, platform, uygulama sürümü, dil ve cihazınızda rastgele üretilen bir oyuncu kimliği. Bu kimlik reklam kimliğinizle ilişkili değildir. Puanı sunucumuz hesaplar ve yalnız puanı saklar, hamlenizi saklamaz. Listede oyunun verdiği bir takma ad ve bağlantınızın ülkesine göre bir bayrak görünür. Kendi yazdığınız bir ad gösterilmez.</p>
 
 <h2>3. Oyun istatistiği (isteğe bağlı)</h2>
 <p>İzin verirseniz hangi ekranların açıldığı, maçların ve bulmacaların nasıl bittiği, ipucu kullanımı ve oluşan hataların kodu gibi olaylar aynı rastgele kimlikle sunucumuza gönderilir. Platform, uygulama sürümü, dil ve bağlantının ülkesi de eklenir. Bu veriler oyunu iyileştirmek için kullanılır, reklam için kullanılmaz ve satılmaz. Olay kayıtları en çok 400 gün saklanır.</p>
@@ -31,7 +31,7 @@ h1{font-size:30px}h2{font-size:21px;margin-top:32px}hr{border:none;border-top:1p
 <p>Sunucumuz, kötüye kullanımı önlemek için IP adresinizin karıştırılmış (hash) halini istek sınırı koymak amacıyla kısa süre tutar. IP adresinizin kendisini kaydetmeyiz.</p>
 
 <h2 id="veri-silme">5. Kapatma ve silme</h2>
-<p><i>Ayarlar → Dünya sıralaması</i> düğmesini kapattığınızda sunucudaki puanlarınız ve istatistik kayıtlarınız silinir. O sırada internet yoksa silme isteği bağlantı gelince gönderilir. İstatistik paylaşımını <i>Ayarlar → Kullanım istatistiği</i> düğmesiyle ayrıca kapatabilirsiniz. Sıralamada değilseniz bu düğme de sunucudaki kaydı siler. <i>Ayarlar → Bu cihazdaki ilerlemeyi sil</i> hem cihazdaki hem sunucudaki kayıtları siler.</p>
+<p><i>Ayarlar → Sunucudaki kaydımı sil</i> satırı sıralama puanlarınızı ve istatistik kayıtlarınızı sunucudan siler, iki paylaşımı da kapatır. <i>Ayarlar → Dünya sıralaması</i> düğmesini kapatıp onayladığınızda da puanlarınız ve o kimlikle tutulan istatistik silinir. O sırada internet yoksa istek bağlantı gelince gönderilir. <i>Ayarlar → Kullanım istatistiği</i> düğmesi yeni veri gönderimini durdurur. <i>Ayarlar → Bu cihazdaki ilerlemeyi sil</i> yalnız cihazdaki kayıtları siler.</p>
 <p>Uygulamayı önceden sildiyseniz <a href="mailto:info@minifabrika.com?subject=Petit%20Four%20veri%20silme">info@minifabrika.com</a> adresine sıralamada görünen takma adınızı yazın, kaydınızı biz silelim.</p>
 
 <h2>6. Paylaşım</h2>
@@ -55,7 +55,7 @@ h1{font-size:30px}h2{font-size:21px;margin-top:32px}hr{border:none;border-top:1p
 <p>Your settings, results, stars, credits, unlocked chefs and the replays of your last matches are stored on your device. You can delete them with <i>Settings → Delete progress on this device</i> or by deleting the app.</p>
 
 <h2>2. World ranking (optional)</h2>
-<p>The ranking is off until you join. If you join, the following is sent to our server (Cloudflare): the board name, the score, the shortest possible playing time, the platform, the app version, the language and a player id made at random on your device. This id is not linked to your advertising identifier. The list shows a nickname made by the game and a flag for the country of your connection. No name typed by you is shown.</p>
+<p>The ranking is off until you join. If you join, your first move at the table of the day is sent to our server (Cloudflare): the day, the position and size of your ring, the platform, the app version, the language and a player id made at random on your device. This id is not linked to your advertising identifier. Our server counts the points and stores only the points, not your move. The list shows a nickname made by the game and a flag for the country of your connection. No name typed by you is shown.</p>
 
 <h2>3. Play statistics (optional)</h2>
 <p>If you allow it, events such as which screens are opened, how matches and puzzles end, the use of hints and the code of an error are sent to our server with the same random id. The platform, app version, language and the country of the connection are included. This data is used to improve the game. It is not used for advertising and is not sold. Event records are kept for at most 400 days.</p>
@@ -64,7 +64,7 @@ h1{font-size:30px}h2{font-size:21px;margin-top:32px}hr{border:none;border-top:1p
 <p>To prevent abuse, our server keeps a hashed form of your IP address for a short time to limit the number of requests. We do not store the IP address itself.</p>
 
 <h2 id="data-deletion">5. Turning off and deleting</h2>
-<p>When you turn off <i>Settings → World ranking</i>, your scores and statistics on the server are deleted. If you are offline at that moment, the request is sent when the connection is back. Statistics can also be turned off separately with <i>Settings → Usage statistics</i>. If you are not in the ranking, this switch deletes the server record too. <i>Settings → Delete progress on this device</i> deletes the records on the device and on the server.</p>
+<p><i>Settings → Delete my server record</i> deletes your ranking scores and statistics from the server and turns off both kinds of sharing. When you turn off <i>Settings → World ranking</i> and confirm, your scores and the statistics kept under that id are deleted too. If you are offline at that moment, the request is sent when the connection is back. <i>Settings → Usage statistics</i> stops sending new data. <i>Settings → Delete progress on this device</i> deletes only the records on the device.</p>
 <p>If you have already deleted the app, write the nickname shown in the ranking to <a href="mailto:info@minifabrika.com?subject=Petit%20Four%20data%20deletion">info@minifabrika.com</a> and we will delete your record.</p>
 
 <h2>6. Sharing</h2>
