@@ -234,7 +234,8 @@ const EVENTS = { session_start: "Oyunu açtı", session_end: "Oyundan çıktı",
   gift_claimed: "Günlük hediye aldı", missions_open: "Görevlere baktı", more_games_open: "Diğer oyunlara baktı", tutorial_complete: "Eğitimi bitirdi",
   theme_changed: "Tema değiştirdi", stats_open: "İstatistiklere baktı", skip_requested: "Atlama istedi", remove_ads_granted: "Reklamsız oldu",
   ad_free_30_granted: "30 gün reklamsız", redeem_code_open: "Kod ekranını açtı", challenge_open: "Meydan okuma linki açtı", achievements_open: "Başarımlara baktı",
-  leaderboard_open: "Game Center tablosuna baktı", match_left: "Maçtan çıktı", rematch: "Yeniden oynadı", error: "Hata oluştu", "-": "—" };
+  leaderboard_open: "Game Center tablosuna baktı", match_left: "Maçtan çıktı", rematch: "Yeni maça geçti", error: "Hata oluştu",
+  review: "Hamlesini inceledi", replay: "Tekrar izledi", invite_open: "Davet açtı", share_result: "Paylaşım sonucu", queue: "Rakip aradı", net_recover: "Bağlantısı koptu", save_recover: "Kaydı kurtarıldı", perf: "Performans örneği", "-": "—" };
 const REASONS = { forfeit: "rakip çıktı", crash: "çarptı", time: "süre doldu", quit: "yarıda bıraktı", duel: "düello", zen: "zen bitti", win: "kazandı", fail: "kaybetti",
   overflow: "kefe doldu", overweight: "hedefi aştı", tipped: "terazi devrildi", mission: "görev tamamlanmadı", solved: "çözdü", skip: "atladı", draw: "berabere", restart: "yeniden başlattı" };
 const MODES = { endless: "Sonsuz", daily: "Günlük", challenge: "Meydan okuma", tutorial: "Eğitim", classic: "Klasik", oneHand: "Tek El",
@@ -649,7 +650,15 @@ function describe(e) {
     case "restore_part": return `Atölye onardı: ${esc(p.ws)}. atölye, ${esc(p.part)}. parça`;
     case "hint_used": case "rewind_used": return `${EVENTS[e.name]}${p.level ? ` · bölüm ${esc(p.level)}` : ""}`;
     case "match_left": return `Maçtan çıktı · ${esc(mode)}${p.round ? ` · ${esc(p.round)}. tur` : ""}${p.reason ? ` · ${esc(REASONS[p.reason] || p.reason)}` : ""}`;
-    case "rematch": return `Yeniden oynadı · ${esc(mode)}`;
+    case "rematch": return `Yeni maça geçti · ${esc(mode)}${p.gap_s !== undefined ? ` · ${fmt(p.gap_s)} sn sonra` : ""}`;
+    case "review": return `Hamlesini inceledi · ${esc(mode)}`;
+    case "replay": return "Tekrar izledi";
+    case "invite_open": return `Davet açtı · ${p.result === "ok" ? "geçerli kod" : "geçersiz kod"}`;
+    case "share_result": return `Paylaşım: ${esc({ returned: "pencereden döndü", cancel: "vazgeçti", failed: "olmadı", saved: "kaydetti" }[p.result] || p.result)}`;
+    case "queue": return `Rakip aradı · ${esc(mode)} · ${fmt(Math.round((p.wait_ms || 0) / 1000))} sn`;
+    case "net_recover": return `Bağlantısı koptu · ${p.result === "resumed" ? "geri döndü" : "dönemedi"}`;
+    case "save_recover": return "Kaydı yedekten açıldı";
+    case "perf": return `Performans: ${esc(String(p.fps).replace("_", "–").replace("lt30", "30 altı").replace("58–plus", "58+"))} kare/sn · açılış ${((p.load || 0) / 1000).toFixed(1).replace(".", ",")} sn`;
     case "error": return `Hata: ${esc(p.area)} ${esc(p.code)}${p.recovered ? " (oyun devam etti)" : ""}`;
     case "more_games": return `Diğer oyunumuza baktı (${esc(p.app)})`;
     default: return `${esc(EVENTS[e.name] || e.name)} ${Object.keys(p).length ? esc(JSON.stringify(p)) : ""}`;
