@@ -109,6 +109,9 @@
   var LANG = TR ? "tr" : "en";
   document.documentElement.lang = LANG;
 
+  // Tap & Lift 1.5 comes out on January 10, 2027 (Istanbul time).
+  var COURSES_FROM = Date.UTC(2027, 0, 9, 21);
+
   var GAMES = {
     taplift: {
       ios: "https://apps.apple.com/app/id6839806410",
@@ -118,10 +121,10 @@
         { id: "endless", tr: "Sonsuz", en: "Endless" },
         { id: "daily", tr: "Günlük Parkur", en: "Daily Course", seeded: "day" },
         { id: "weekly", tr: "Haftalık Yarış", en: "Weekly Race", seeded: "week" },
-        // Special courses (Tap & Lift 1.5). `soon`: shown as soon as the server has the board.
-        { id: "course_beat", tr: "Neon Ritim", en: "Neon Beat", soon: true, note: ["Özel parkur, kolay · herkes aynı engellerde", "Special course, easy · same obstacles for everyone"] },
-        { id: "course_gates", tr: "Kale Kapıları", en: "Castle Gates", soon: true, note: ["Özel parkur, orta · herkes aynı engellerde", "Special course, medium · same obstacles for everyone"] },
-        { id: "course_lava", tr: "Lav Fırtınası", en: "Lava Rush", soon: true, note: ["Özel parkur, zor · herkes aynı engellerde", "Special course, hard · same obstacles for everyone"] }
+        // Special courses (Tap & Lift 1.5). `soon`: shown from this moment on, or earlier when a link from the game asks for one.
+        { id: "course_beat", tr: "Neon Ritim", en: "Neon Beat", soon: COURSES_FROM, note: ["Özel parkur, kolay · herkes aynı engellerde", "Special course, easy · same obstacles for everyone"] },
+        { id: "course_gates", tr: "Kale Kapıları", en: "Castle Gates", soon: COURSES_FROM, note: ["Özel parkur, orta · herkes aynı engellerde", "Special course, medium · same obstacles for everyone"] },
+        { id: "course_lava", tr: "Lav Fırtınası", en: "Lava Rush", soon: COURSES_FROM, note: ["Özel parkur, zor · herkes aynı engellerde", "Special course, hard · same obstacles for everyone"] }
       ]
     },
     hoppytwins: {
@@ -198,10 +201,10 @@
     return String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
   }
   function fmt(n) { return Number(n).toLocaleString(TR ? "tr-TR" : "en-US"); }
-  // Boards marked `soon` are left out until the server lists them (/v1/boards).
+  // Boards marked `soon` are left out until their release and as long as the server does not list them (/v1/boards).
   var onServer = {};
   function boardsOf(game) {
-    return GAMES[game].boards.filter(function (b) { return !b.soon || (onServer[game] || {})[b.id]; });
+    return GAMES[game].boards.filter(function (b) { return !b.soon || ((onServer[game] || {})[b.id] && (asked || Date.now() >= b.soon)); });
   }
   function board() {
     var list = boardsOf(state.game);
