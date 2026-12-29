@@ -134,13 +134,13 @@
       ]
     },
     // Not in the stores yet: its button shows only on /siralama/?game=petitfour. On release day add the ios and android links here.
+    // Points are counted on the server from the player's move. Equal points share a place.
     petitfour: {
+      path: "/v1/petitfour/board",
       privacy: "/petitfour/privacy/",
       boards: [
         { id: "daily", tr: "Günün Masası", en: "Table of the Day", seeded: "day", note: ["Bugünün masası · herkese aynı masa", "Today's table · the same for everyone"] },
-        { id: "weekly", tr: "Haftalık", en: "Weekly", seeded: "week", note: ["Bu haftanın günlük masalarının toplamı", "This week's daily tables added up"] },
-        { id: "endless", tr: "Sonsuz", en: "Endless" },
-        { id: "stars", tr: "Yıldız", en: "Stars", always: true }
+        { id: "weekly", tr: "Haftalık", en: "Weekly", seeded: "week", note: ["Bu haftanın günlük masalarının toplamı", "This week's daily tables added up"] }
       ]
     }
   };
@@ -234,7 +234,7 @@
     el("boards").innerHTML = g.boards.map(function (x) {
       return '<button type="button" class="chip" data-board="' + x.id + '" aria-pressed="' + (x.id === b.id) + '">' + esc(TR ? x.tr : x.en) + "</button>";
     }).join("");
-    el("periods").hidden = !!b.seeded || !!b.always;
+    el("periods").hidden = !!b.seeded;
     var on = el("boards").querySelector('[aria-pressed="true"]');
     if (on) el("boards").scrollLeft = on.offsetLeft - el("boards").offsetLeft - 16;
     el("periods").innerHTML = PERIODS.map(function (p) {
@@ -245,7 +245,7 @@
 
     var q = new URLSearchParams();
     q.set("game", state.game); q.set("board", b.id);
-    if (!b.seeded && !b.always) q.set("period", state.period);
+    if (!b.seeded) q.set("period", state.period);
     history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash);
   }
 
@@ -260,8 +260,8 @@
     if (controller) controller.abort();
     controller = "AbortController" in window ? new AbortController() : null;
     if (showSkeleton) { skeleton(); el("mineCard").hidden = true; el("total").textContent = ""; el("updated").textContent = ""; }
-    var url = API + "/v1/leaderboard?game=" + state.game + "&board=" + b.id +
-      "&period=" + (b.seeded ? "current" : b.always ? "all" : state.period) + "&limit=100&lang=" + LANG + (ME ? "&player=" + encodeURIComponent(ME) : "");
+    var url = API + (GAMES[state.game].path || "/v1/leaderboard") + "?game=" + state.game + "&board=" + b.id +
+      "&period=" + (b.seeded ? "current" : state.period) + "&limit=100&lang=" + LANG + (ME ? "&player=" + encodeURIComponent(ME) : "");
     fetch(url, controller ? { signal: controller.signal } : {})
       .then(function (r) { return r.json(); })
       .then(function (data) {
@@ -273,7 +273,7 @@
         }
         var showMine = data.me && !data.entries.some(function (e) { return e.mine; });
         el("mineCard").hidden = !showMine;
-        if (showMine) el("mine").innerHTML = row({ rank: data.me.rank, name: data.me.name, score: data.me.score, country: null, platform: data.me.platform || "" }, true);
+        if (showMine) el("mine").innerHTML = row({ rank: data.me.rank, name: data.me.name, score: data.me.score, country: data.me.country || null, platform: data.me.platform || "" }, true);
         el("total").textContent = data.total ? fmt(data.total) + t("players") : "";
         el("updated").textContent = t("updated") + new Date().toLocaleTimeString(TR ? "tr-TR" : "en-US", { hour: "2-digit", minute: "2-digit" });
       })
