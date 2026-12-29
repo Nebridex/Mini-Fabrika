@@ -116,7 +116,12 @@
       privacy: "/taplift/privacy",
       boards: [
         { id: "endless", tr: "Sonsuz", en: "Endless" },
-        { id: "daily", tr: "Günlük Parkur", en: "Daily Course", seeded: "day" }
+        { id: "daily", tr: "Günlük Parkur", en: "Daily Course", seeded: "day" },
+        { id: "weekly", tr: "Haftalık Yarış", en: "Weekly Race", seeded: "week" },
+        // Special courses (Tap & Lift 1.5). `soon`: shown as soon as the server has the board.
+        { id: "course_beat", tr: "Neon Ritim", en: "Neon Beat", soon: true, note: ["Özel parkur, kolay · herkes aynı engellerde", "Special course, easy · same obstacles for everyone"] },
+        { id: "course_gates", tr: "Kale Kapıları", en: "Castle Gates", soon: true, note: ["Özel parkur, orta · herkes aynı engellerde", "Special course, medium · same obstacles for everyone"] },
+        { id: "course_lava", tr: "Lav Fırtınası", en: "Lava Rush", soon: true, note: ["Özel parkur, zor · herkes aynı engellerde", "Special course, hard · same obstacles for everyone"] }
       ]
     },
     hoppytwins: {
@@ -193,8 +198,13 @@
     return String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
   }
   function fmt(n) { return Number(n).toLocaleString(TR ? "tr-TR" : "en-US"); }
+  // Boards marked `soon` are left out until the server lists them (/v1/boards).
+  var onServer = {};
+  function boardsOf(game) {
+    return GAMES[game].boards.filter(function (b) { return !b.soon || (onServer[game] || {})[b.id]; });
+  }
   function board() {
-    var list = GAMES[state.game].boards;
+    var list = boardsOf(state.game);
     for (var i = 0; i < list.length; i++) if (list[i].id === state.board) return list[i];
     state.board = list[0].id;
     return list[0];
@@ -231,7 +241,7 @@
     }
 
     var b = board();
-    el("boards").innerHTML = g.boards.map(function (x) {
+    el("boards").innerHTML = boardsOf(state.game).map(function (x) {
       return '<button type="button" class="chip" data-board="' + x.id + '" aria-pressed="' + (x.id === b.id) + '">' + esc(TR ? x.tr : x.en) + "</button>";
     }).join("");
     el("periods").hidden = !!b.seeded;
@@ -241,7 +251,7 @@
       return '<button type="button" data-period="' + p.id + '" aria-pressed="' + (p.id === state.period) + '">' + (TR ? p.tr : p.en) + "</button>";
     }).join("");
     el("course").textContent = b.note ? b.note[TR ? 0 : 1] : b.seeded === "day" ? t("todayCourse") : b.seeded === "week" ? t("weekCourse") : "";
-    el("course").hidden = !b.seeded;
+    el("course").hidden = !b.seeded && !b.note;
 
     var q = new URLSearchParams();
     q.set("game", state.game); q.set("board", b.id);
@@ -300,8 +310,15 @@
   });
 
   el("h1").textContent = t("h1");
-  renderControls();
-  load(true);
+  // A link to a `soon` board waits for the server's list; everything else is shown at once.
+  var asked = GAMES[state.game].boards.filter(function (b) { return b.soon && b.id === state.board; }).length > 0;
+  function start() { renderControls(); load(true); }
+  if (asked) skeleton(); else start();
+  fetch(API + "/v1/boards").then(function (r) { return r.json(); }).then(function (data) {
+    onServer = data.boards || {};
+  }).catch(function () {}).then(function () {
+    if (asked) start(); else renderControls();
+  });
   timer = setInterval(function () { if (!document.hidden) load(false); }, 60000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(false); });
 })();
