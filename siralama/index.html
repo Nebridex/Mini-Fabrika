@@ -141,9 +141,12 @@
         { id: "coop", tr: "2 Oyuncu: Ortak", en: "2P Co-op" }
       ]
     },
-    // Not in the stores yet: its button shows only on /siralama/?game=petitfour. On release day add the ios and android links here.
+    // Not in the stores yet: its button shows only on /siralama/?game=petitfour and there is no store link.
+    // On release day delete the line `out: false`: the button and the App Store link appear. Add the android link when that is out.
     // Points are counted on the server from the player's move. Equal points share a place.
     petitfour: {
+      out: false,
+      ios: "https://apps.apple.com/app/id6853734000",
       path: "/v1/petitfour/board",
       privacy: "/petitfour/privacy/",
       boards: [
@@ -152,6 +155,7 @@
       ]
     }
   };
+  for (var gid in GAMES) if (GAMES[gid].out === false) GAMES[gid].ios = GAMES[gid].android = null;
   var PERIODS = [
     { id: "day", tr: "Bugün", en: "Today" },
     { id: "week", tr: "Bu hafta", en: "This week" },
